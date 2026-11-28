@@ -324,8 +324,8 @@ namespace Horizon.UI
             movieLight.range=4.4f;
             movieLight.color=Color.Lerp(Color.Lerp(echoTint,EchoGold,Mathf.Max(charge,impact)),
                 new Color(1f,.87f,.71f),prize);
-            movieLight.intensity=.24f+1.93f*charge+2.6f*release.Flash+2.40f*release.Fire+1.05f*prize;
-            if(bloom!=null) bloom.Echo=LowCostEffects?0:.12f*release.Flash+.10f*release.Fire;
+            movieLight.intensity=.24f+1.93f*charge+1.38f*release.Flash+2.40f*release.Fire+1.05f*prize;
+            if(bloom!=null) bloom.Echo=LowCostEffects?0:.065f*release.Flash+.10f*release.Fire;
             optics.Clear();
 
             bool wide=cinematicOverviewRequested || still;
@@ -548,8 +548,8 @@ namespace Horizon.UI
                 release.Fire,spread*63,age,cinematicEnergy.Seed);
             echoCore.transform.localPosition=EchoArrival+new Vector3(0,.082f,-.082f);
             echoCore.transform.rotation=WorldCamera.transform.rotation;
-            echoCore.transform.localScale=new Vector3(1.12f,.83f,1)*(1+.22f*release.Flash);
-            CaseEffect(echoCore,1,new Color(2.14f,2.08f,1.88f),release.Flash,0,age,cinematicEnergy.Seed);
+            echoCore.transform.localScale=new Vector3(.49f,.36f,1)*(1+.18f*release.Flash);
+            CaseEffect(echoCore,1,new Color(1.61f,1.54f,1.36f),release.Flash*.78f,0,age,cinematicEnergy.Seed);
         }
 
         private void ApplyRecordedEchoCue(CinematicCue cue)

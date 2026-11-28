@@ -59,7 +59,10 @@ Shader "Horizon/RevealField"
                     return half4(tint*gather,saturate(gather+shade))*_Origin.w;
                 }
 
-                float flash = _Energy.x*(1-smoothstep(.045,lerp(.34,.217,_Energy.w),r))*.77;
+                // Keep the echo's white core around the contact point. Fire
+                // and the expanding front provide the larger release image.
+                float flash = _Energy.x*(1-smoothstep(lerp(.045,.009,_Energy.w),
+                    lerp(.34,.118,_Energy.w),r))*lerp(.77,.53,_Energy.w);
                 float wake = _Energy.z;
                 float body = _Energy.y;
                 float furthest = length(float2(_Cue.w * .52, .61));
