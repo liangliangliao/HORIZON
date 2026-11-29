@@ -389,7 +389,15 @@ namespace Horizon
                 CaptureAndroidFrame("10-echo-local",reward,Vector3.zero);
                 world.Cinematics.Advance(RecordedEchoStory.SettleFor(results)+.46f-world.Cinematics.Elapsed);
                 yield return null; yield return new WaitForEndOfFrame();
-                CaptureAndroidFrame("10-echo-settle",contact,Vector3.up*.11f);
+                string settledCopy=string.Join("\n",plan.Outcome.Changes.Where(change=>change.Amount>0).Select(change=>change.Copy()));
+                AndroidSmoke.Require(!echoField.gameObject.activeInHierarchy && caption.Multiplier.text==settledCopy &&
+                    items.Cast<Transform>().Count(item=>item.gameObject.activeInHierarchy)==results,
+                    "The native replay did not settle all recorded prizes and receipt rows.");
+                // The final camera frames the results. The old reader point can fall on a flat case panel.
+                Transform wallet=items.Find(nameof(RewardObjectKind.MoneyWallet));
+                Renderer walletCase=wallet?.Find("Bevelled fitted case")?.GetComponent<Renderer>();
+                AndroidSmoke.Require(walletCase!=null,"The settled cash reward has no visible case.");
+                CaptureAndroidFrame("10-echo-settle",walletCase.transform,Vector3.zero,evidence:walletCase);
                 SmokeButton("Skip cinematic"); yield return null; SmokeButton("Continue master event");
             }
             finally { world.Cinematics.enabled=true; }
