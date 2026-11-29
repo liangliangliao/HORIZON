@@ -324,8 +324,8 @@ namespace Horizon.UI
             movieLight.range=4.4f;
             movieLight.color=Color.Lerp(Color.Lerp(echoTint,EchoGold,Mathf.Max(charge,impact)),
                 new Color(1f,.87f,.71f),prize);
-            movieLight.intensity=.24f+1.93f*charge+1.38f*release.Flash+2.40f*release.Fire+1.05f*prize;
-            if(bloom!=null) bloom.Echo=LowCostEffects?0:.065f*release.Flash+.10f*release.Fire;
+            movieLight.intensity=.24f+1.93f*charge+1.38f*release.Flash+1.46f*release.Fire+1.05f*prize;
+            if(bloom!=null) bloom.Echo=LowCostEffects?0:.065f*release.Flash+.069f*release.Fire;
             optics.Clear();
 
             bool wide=cinematicOverviewRequested || still;
@@ -541,11 +541,11 @@ namespace Horizon.UI
                 .71f*Smooth(.08f,.78f,charge),release,cinematicEnergy.Seed);
             Vector3 viewport=WorldCamera.WorldToViewportPoint(worldSeat);
             EchoRevealOrigin=new Vector2(Mathf.Clamp(viewport.x,.16f,.84f),Mathf.Clamp(viewport.y,.36f,.71f));
-            echoFire.transform.localPosition=EchoArrival+new Vector3(.018f,.23f+spread*.46f,.07f);
+            echoFire.transform.localPosition=EchoArrival+new Vector3(.018f,.33f+spread*.48f,.42f);
             echoFire.transform.rotation=WorldCamera.transform.rotation*Quaternion.Euler(0,-13,-18);
             echoFire.transform.localScale=new Vector3(.89f+spread*.99f,1.09f+spread*.82f,1);
-            CaseEffect(echoFire,0,Color.Lerp(new Color(1.89f,1.38f,.83f),new Color(.86f,.93f,1.77f),spread),
-                release.Fire,spread*63,age,cinematicEnergy.Seed);
+            CaseEffect(echoFire,0,Color.Lerp(new Color(1.64f,1.25f,.76f),new Color(.86f,.93f,1.59f),spread),
+                release.Fire*.88f,spread*63,age,cinematicEnergy.Seed);
             echoCore.transform.localPosition=EchoArrival+new Vector3(0,.082f,-.082f);
             echoCore.transform.rotation=WorldCamera.transform.rotation;
             echoCore.transform.localScale=new Vector3(.49f,.36f,1)*(1+.18f*release.Flash);

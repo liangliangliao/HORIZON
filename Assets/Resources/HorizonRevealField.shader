@@ -84,8 +84,7 @@ Shader "Horizon/RevealField"
                 float streak = body * (1 - smoothstep(.005,.037,abs(p.y))) * (1 - smoothstep(.12,furthest,r)) * .29;
                 float late = smoothstep(.61,1.30,age);
                 float undertone = (wake*.27 + body*.14) * late * smoothstep(.38,1.17,edge) * grain;
-                // The archive convergence throws light across the frame while
-                // the persistent result rows remain in front of this layer.
+                // The archive release sends the bright fronts out from the reader.
                 float fans = pow(saturate(.54 + .46 * sin(spin * 11 + sin(spin*7)*1.13 + r*2)), 4);
                 float flood = _Energy.w * (wake*.27 + body*.30) * (1-smoothstep(.35,1.02,age));
                 float fanLight = flood * (.22 + fans*.89) * (1-smoothstep(radius + .07,radius + .40,r));
@@ -95,7 +94,10 @@ Shader "Horizon/RevealField"
                 half3 rgb = light * flash + lerp(copper,light,saturate(crest*.89+lightning*.49)) * sweep
                     + lerp(copper,violet,late*.58) * rim + gold * bloom + light * streak + violet * undertone
                     + lerp(gold,light,fans*.69) * fanLight + gold*crown;
-                return half4(min(rgb,alpha),alpha)*_Origin.w;
+                // Let the reader show through behind the outgoing ring. Keep
+                // the edge of the expanding shock and the initial core bright.
+                float readerWindow = _Energy.w * smoothstep(.19,.40,age) * (1-smoothstep(.028,.145,r));
+                return half4(min(rgb,alpha),alpha)*(_Origin.w*(1-.64*readerWindow));
             }
             ENDCG
         }

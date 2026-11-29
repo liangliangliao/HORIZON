@@ -373,7 +373,9 @@ namespace Horizon
                 yield return null; yield return new WaitForEndOfFrame();
                 AndroidSmoke.Require(echoField.gameObject.activeInHierarchy && !items.gameObject.activeInHierarchy,
                     "The wide release and prize overlapped.");
-                CaptureAndroidFrame("10-echo-wave",contact,Vector3.up*.20f);
+                var readerLeaf=contact.Find("Opening reader leaves/Archive leaf hinge -1/Enamel shutter")
+                    .GetComponent<Renderer>();
+                CaptureAndroidFrame("10-echo-wave",contact,Vector3.up*.20f,evidence:readerLeaf);
                 world.Cinematics.Advance(RecordedEchoStory.RevealAt+.19f-world.Cinematics.Elapsed);
                 yield return null; yield return new WaitForEndOfFrame();
                 var beats=new CinematicTextChoreography(plan);
