@@ -174,7 +174,8 @@ namespace Horizon.Tests
             }
             yield return new ExitPlayMode();
         }
-        [UnityTest]
+        // This capture renders and encodes three full takes on the CI software renderer.
+        [UnityTest, Timeout(300000)]
         public IEnumerator CompletedPracticeEchoRecordsTheRealReleaseAndFourDecimalReceipt()
         {
             yield return new EnterPlayMode();
