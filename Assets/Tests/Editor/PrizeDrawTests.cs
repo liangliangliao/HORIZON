@@ -149,6 +149,10 @@ namespace Horizon.Tests
             p.sound=false; p.reducedMotion=true;
             t=new DrawTuning(p);
             Assert.AreEqual(0,t.Light+t.Sparks+t.Kick+t.Volume);
+            Assert.AreEqual(1,t.CueLevel,.0001,"A silent monitor must retain the editor cue track.");
+            p.drawVolume=-100;
+            Assert.AreEqual(0,new DrawTuning(p).CueLevel);
+            p.drawVolume=0;
             p.reducedMotion=false; p.drawPower=-100; p.sound=true;
             t=new DrawTuning(p);
             Assert.AreEqual(0,t.Light+t.Sparks+t.Kick);

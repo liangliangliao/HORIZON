@@ -211,7 +211,9 @@ namespace Horizon.UI
             {
                 float age=frame.Time-RecordedEchoStory.ImpactAt;
                 float pose = Mathf.Min(frame.Time, RecordedEchoStory.HoldAt);
-                float charge = RecordedEchoStory.ReaderAt(pose).Charge;
+                // The frozen pose is only valid before impact. A stale charge keeps
+                // the fullscreen layer alive after the release has already faded.
+                float charge = age < 0 ? RecordedEchoStory.ReaderAt(pose).Charge : 0;
                 releaseField.Sample(age < 0 ? pose - RecordedEchoStory.ImpactAt : age,charge,
                     CinematicEnergy.RecordedEchoRelease(age),revealSeed,director.EchoRevealOrigin,true,VisualPreferences.ReducedMotion);
             }

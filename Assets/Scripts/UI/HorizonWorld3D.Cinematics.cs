@@ -260,7 +260,9 @@ namespace Horizon.UI
         }
         private void CueSound(AudioClip clip,float volume)
         {
-            volume *= VisualPreferences.Draw.Volume;
+            // Capture the mix before the monitor mute. Editor exports run with
+            // sound off, while the actual audio device still obeys preferences.sound.
+            volume *= VisualPreferences.Draw.CueLevel;
             if(volume <= 0 || clip == null) return;
 #if UNITY_EDITOR
             if((moviePlan!=null || caseVisualStarted) && !paused && !movieMuted && !caseSilent && clip!=null)

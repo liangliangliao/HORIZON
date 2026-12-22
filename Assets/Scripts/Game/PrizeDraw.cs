@@ -5,7 +5,7 @@ namespace Horizon.Game
     // Offsets keep missing fields in old JsonUtility saves at 100%.
     public readonly struct DrawTuning
     {
-        public readonly float Light, Sparks, Kick, Volume;
+        public readonly float Light, Sparks, Kick, CueLevel, Volume;
         public static int Percent(int bias) => 100 + Math.Max(-100, Math.Min(60, bias));
         public DrawTuning(PlayerPreferences p)
         {
@@ -13,7 +13,8 @@ namespace Horizon.Game
             Light = Math.Min(p.batterySaver ? .75f : 1.65f, master * Percent(p.drawGlow) * .01f);
             Sparks = Math.Min(p.batterySaver ? .4f : 1.6f, master * Percent(p.drawSparks) * .01f);
             Kick = Math.Min(1.5f, master * Percent(p.drawKick) * .01f);
-            Volume = p.sound ? Math.Min(1, Percent(p.drawVolume) * .01f) : 0;
+            CueLevel = Math.Min(1, Percent(p.drawVolume) * .01f);
+            Volume = p.sound ? CueLevel : 0;
         }
     }
 
