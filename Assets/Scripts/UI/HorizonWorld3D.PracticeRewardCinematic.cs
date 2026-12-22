@@ -110,9 +110,9 @@ namespace Horizon.UI
             chamber.gameObject.SetActive(true);
             heroProp.gameObject.SetActive(false);
             obstacle.gameObject.SetActive(false);
-            chamber.localPosition = caseRest + Vector3.up * Mathf.Abs(frame.Tilt) * .0068f;
+            chamber.localPosition = caseRest + Vector3.up * Mathf.Abs(frame.Tilt) * .0068f * VisualPreferences.Draw.Kick;
             chamber.localScale = new Vector3(1 + frame.Compression * .48f, 1 - frame.Compression, 1 + frame.Compression * .18f);
-            chamber.localRotation = Quaternion.Euler(-frame.Tilt * .55f, 0, frame.Tilt);
+            chamber.localRotation = Quaternion.Euler(-frame.Tilt * .55f * VisualPreferences.Draw.Kick, 0, frame.Tilt * VisualPreferences.Draw.Kick);
             float lidAngle = (frame.Lid + frame.LidStrain) * 108;
             lidLeft.localRotation = Quaternion.Euler(0, 0, lidAngle);
             lidRight.localRotation = Quaternion.Euler(0, 0, -lidAngle);
@@ -154,7 +154,7 @@ namespace Horizon.UI
             float push = reduced ? 0 : .65f*Smooth(.32f,1.45f,pose)+.35f*
                 Smooth(PracticeRewardCinematic.LatchTime(1),PracticeRewardCinematic.HoldTime-.12f,pose);
             float pull = reduced ? 0 : .84f*Smooth(.04f,.31f,frame.Age)+.16f*Smooth(.59f,1.26f,frame.Age);
-            float kick = reduced ? 0 : Smooth(0,.065f,frame.Age)*(1-Smooth(.072f,.28f,frame.Age));
+            float kick = reduced ? 0 : VisualPreferences.Draw.Kick * Smooth(0,.065f,frame.Age)*(1-Smooth(.072f,.28f,frame.Age));
             float lens = 45 - 7 * push * (1 - pull) + 2.8f*kick;
             float aspect = Mathf.Max(.27f, WorldCamera.aspect);
             float distance = Mathf.Max(2.85f, 1.63f / aspect) + .32f * pull - .36f * push * (1 - pull)
@@ -231,7 +231,9 @@ namespace Horizon.UI
             caseLight.intensity=reduced?.32f:.10f+charge*(held?.76f:1.60f)+
                 frame.LidStrain*1.6f+sparkAtLatch*.68f+release.Flash*4.0f+release.Fire*2.32f+
                 1.45f*detail+.48f*contact;
-            if (bloom != null) bloom.Echo = low || reduced ? 0 : release.Flash * .27f + release.Fire * .21f;
+            if (!reduced) caseLight.intensity = Mathf.Max(.1f, caseLight.intensity +
+                (VisualPreferences.Draw.Light-1)*(release.Flash*4.0f+release.Fire*2.32f+sparkAtLatch*.68f));
+            if (bloom != null) bloom.Echo = low || reduced ? 0 : (release.Flash * .27f + release.Fire * .21f)*VisualPreferences.Draw.Light;
             Vector3 worldSeam = actionTable.TransformPoint(seam);
             SampleScenicEnergy(caseScenic, worldSeam, .012f, light,reduced?0:.74f*Smooth(.12f,.81f,charge),release,seed);
 
@@ -269,7 +271,7 @@ namespace Horizon.UI
             {
                 float age = frame.Age - (i % 6) * .027f;
                 LineRenderer spark = caseEmbers[i];
-                if (reduced || age <= 0 || age >= 1.38f || i >= (low?6:9+3*film.Difficulty))
+                if (reduced || age <= 0 || age >= 1.38f || i >= Mathf.RoundToInt((low?6:9+3*film.Difficulty)*VisualPreferences.Draw.Sparks))
                 {
                     spark.gameObject.SetActive(false);
                     continue;
@@ -289,6 +291,7 @@ namespace Horizon.UI
 
         private void CaseEffect(Renderer effect, int layer, Color tint, float opacity, float image, float age, float seed)
         {
+            opacity = Mathf.Clamp01(opacity * (layer == 3 ? VisualPreferences.Draw.Sparks : VisualPreferences.Draw.Light));
             bool visible = opacity > .004f;
             effect.gameObject.SetActive(visible);
             if (!visible) return;

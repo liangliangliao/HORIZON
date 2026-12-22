@@ -144,6 +144,7 @@ namespace Horizon
 
         private void Clear(bool immersive = false)
         {
+            prizePanel=null;
             practicePage=null; practiceOptions=null;
             if(world!=null) world.EndPracticeSet();
             RestoreMasterBackground();
@@ -359,7 +360,7 @@ namespace Horizon
                     ShowThemes();
                 }, 0.1f, y, 0.9f, y + 0.105f, Palette.Panel, i == archive.wallet.theme ? Palette.Mint : Palette.Text, 31);
             }
-            View.Label(overlay, "Cosmetic only", "行动、回声、因果链都会获得星尘。\n星尘用于场景外观，三种颜色遵循相同规则。", 27,
+            View.Label(overlay, "Cosmetic only", "星辉累计  " + archive.wallet.shine + "  ·  最佳单局  " + archive.wallet.bestShine + "\n星尘用于场景外观，星辉记录开奖成绩。", 27,
                 Palette.Muted, TextAnchor.MiddleCenter, 0.09f, 0.155f, 0.91f, 0.265f);
             View.Button(overlay, "Close wardrobe", "返回", () => { Destroy(overlay.gameObject); overlay = null; },
                 0.2f, 0.065f, 0.8f, 0.13f, Palette.Mint, Palette.Ink);
@@ -456,7 +457,8 @@ namespace Horizon
         {
             if (archive.preferences.reducedMotion) return;
             ReceiptPulse(root, start, Palette.Gold);
-            for (int i = 0; i < Mathf.Clamp(amount * 3, 6, 20); i++)
+            int count=Mathf.RoundToInt(Mathf.Clamp(amount*3,6,20)*VisualPreferences.Draw.Sparks);
+            for (int i = 0; i < count; i++)
             {
                 RectTransform coin = View.Rect(root, "Collected stardust",
                     start.x - 0.009f, start.y - 0.005f, start.x + 0.009f, start.y + 0.005f);
@@ -1276,6 +1278,7 @@ namespace Horizon
             {
                 if (!busy) StartCoroutine(RestartSequence());
             }, 0.065f, 0.035f, 0.935f, 0.148f, Palette.Mint, Palette.Ink, 31);
+            AddPrizeEntry(.196f,.615f,.804f,.685f);
             if (animateReward && stars > 0) { world.Reward(stars, run.boss.passed == 3); StarBurst(stars, new Vector2(0.5f, 0.21f)); }
             View.RefreshText(root);
             if (archive.ghostOpen && archive.ghostRun == run.number) ShowGhostResult(run);

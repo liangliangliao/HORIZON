@@ -243,9 +243,9 @@ namespace Horizon.UI
             Burst(Avatar.position + Vector3.up * 1.4f, Palette.Gold, Mathf.Clamp(amount * 4, 12, 48));
             pulse = 1;
             shake = cascade ? 0.14f : 0.05f;
-            Play(cascade ? 3 : 1);
-            WorldRipple(Avatar.position + Vector3.up * 0.06f, cascade ? warmLight : portalLight, cascade ? 1.3f : 0.8f);
-            if (bloom != null && !preferences.reducedMotion) bloom.Echo = cascade ? 0.65f : 0.25f;
+            CueSound(PrizeClip(cascade ? PrizeSound.Finale : PrizeSound.Double),.65f);
+            if(VisualPreferences.Draw.Light>0) WorldRipple(Avatar.position + Vector3.up * 0.06f, cascade ? warmLight : portalLight, cascade ? 1.3f : 0.8f);
+            if (bloom != null && !preferences.reducedMotion) bloom.Echo = (cascade ? 0.65f : 0.25f)*VisualPreferences.Draw.Light;
         }
 
         public void Tick(int step) { audioSource.pitch = 0.8f + step * 0.12f; Play(0); }
@@ -269,7 +269,7 @@ namespace Horizon.UI
             WorldCamera.transform.position = Vector3.Lerp(WorldCamera.transform.position,
                 cameraPosition + drift, 1 - Mathf.Exp(-dt * 6));
             WorldCamera.transform.position += new Vector3(Mathf.Sin(Time.unscaledTime * 65),
-                Mathf.Cos(Time.unscaledTime * 73), 0) * (preferences.reducedMotion ? 0 : shake);
+                Mathf.Cos(Time.unscaledTime * 73), 0) * (preferences.reducedMotion ? 0 : shake * VisualPreferences.Draw.Kick);
             WorldCamera.transform.LookAt(cameraLook);
             Avatar.localScale = Vector3.one * (1 + Mathf.Sin(Time.unscaledTime * 2) * 0.01f + pulse * 0.04f);
             pulse = Mathf.MoveTowards(pulse, 0, dt * 2);
@@ -428,7 +428,7 @@ namespace Horizon.UI
         private void Burst(Vector3 position, Color color, int count)
         {
             if(preferences.reducedMotion) return;
-            rewardSparkPool?.Emit(position,color,count,ParticleBudget);
+            rewardSparkPool?.Emit(position,color,Mathf.RoundToInt(count*VisualPreferences.Draw.Sparks),ParticleBudget);
         }
 
         private Transform Group(string name, Transform parent = null)

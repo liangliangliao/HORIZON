@@ -241,7 +241,7 @@ namespace Horizon
                     float emphasis=ImmersiveMotion.Punch(resultAge,.34f);
                     for(int axis=0;axis<6;axis++)
                         if(film.TicksAt(axis)>0) emphasis=Mathf.Max(emphasis,.71f*ImmersiveMotion.Punch(time-film.ContactTime(axis),.21f));
-                    meter.localScale=Vector3.one*(reduced?1:1+.32f*emphasis);
+                    meter.localScale=Vector3.one*(reduced?1:1+.32f*emphasis*VisualPreferences.Draw.Kick);
                     practiceCosts.text=cost.Length>0?"本次付出　"+cost:"";
                     practiceHeading.text=PracticeRewardStage(time,reduced);
                     CinematicTypography.Sweep(practiceMeter,reduced?-1:time-PracticeRewardCinematic.GainTime);

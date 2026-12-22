@@ -94,7 +94,7 @@ namespace Horizon.UI
             CaseEffect(track.Floor, 5, tint * 1.7f, release.Wave * .93f, 0, release.Age, seed);
             track.Bounce.transform.position = center + camera.transform.forward * .67f + Vector3.up * .82f;
             track.Bounce.color = tint;
-            track.Bounce.intensity = release.Flash * 2.05f + after * 1.8f;
+            track.Bounce.intensity = (release.Flash * 2.05f + after * 1.8f)*VisualPreferences.Draw.Light;
         }
     }
 }

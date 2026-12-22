@@ -35,6 +35,7 @@ namespace Horizon.Game
         public int presentedPages;
         public int preparedGates;
         public bool detailed;
+        public DrawTicket draw;
     }
 
     [Serializable]
@@ -42,6 +43,7 @@ namespace Horizon.Game
     {
         public int stardust;
         public int theme;
+        public int shine, bestShine;
         public List<string> claimed = new List<string>();
         public List<int> ownedThemes = new List<int> { 0 };
 

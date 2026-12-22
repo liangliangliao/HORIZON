@@ -117,6 +117,7 @@ namespace Horizon
                 }
                 ReceiptPulse(root, new Vector2(0.5f, 0.665f), accent);
             }
+            AddPrizeEntry(.196f,.579f,.804f,.647f);
             View.RefreshText(root);
             // Build the page first, then lend the entire surface to the movie.
             PresentLocalMasterFeedback();
@@ -185,7 +186,7 @@ namespace Horizon
 
         private static void ReceiptPulse(Transform parent, Vector2 center, Color color)
         {
-            if (VisualPreferences.ReducedMotion) return;
+            if (VisualPreferences.ReducedMotion || VisualPreferences.Draw.Light<=0) return;
             RectTransform rect = View.Rect(parent, "Feedback ripple",
                 center.x - 0.1f, center.y - 0.056f, center.x + 0.1f, center.y + 0.056f);
             var ring = rect.gameObject.AddComponent<DropRingGraphic>();

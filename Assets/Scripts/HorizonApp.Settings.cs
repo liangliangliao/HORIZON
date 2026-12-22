@@ -72,6 +72,7 @@ namespace Horizon
 
         private void HandleBack()
         {
+            if(prizePanel!=null) { prizePanel.Leave(); return; }
             if(practicePage!=null) { if(!session.HasChosen) LeavePractice(); return; }
             if (busy) { backRequested = true; return; }
             if (overlay != null)
@@ -119,9 +120,11 @@ namespace Horizon
                 0.075f, 0.269f, 0.49f, 0.332f, Palette.Panel, Palette.Text, 24);
             View.Button(overlay, "Online AI settings", "在线 AI", () => { aiSettingsReturnToFuture = false; ShowAISettings(); },
                 0.51f, 0.269f, 0.925f, 0.332f, Palette.Panel, Palette.Mint, 26);
-            string status = saveStore.Notice ?? "自动保留当前与上一份安全存档。";
-            View.Label(overlay, "Storage status", status, 22, Palette.Muted,
-                TextAnchor.MiddleLeft, 0.075f, 0.183f, 0.67f, 0.25f);
+            View.Button(overlay,"Prize settings","开奖演出  ·  "+DrawTuning.Percent(p.drawPower)+"%",DrawSettings,
+                .075f,.192f,.67f,.248f,Palette.Panel,Palette.Gold,25);
+            if (!string.IsNullOrEmpty(saveStore.Notice))
+                View.Label(overlay,"Storage status",saveStore.Notice,19,Palette.Muted,
+                    TextAnchor.MiddleLeft,.075f,.161f,.925f,.191f);
             View.Button(overlay,"Performance report","运行表现",ShowPerformance,.7f,.192f,.925f,.248f,Palette.Panel,Palette.Mint,23);
             View.Button(overlay, "Close settings", "继续这段人生", CloseSettings,
                 0.075f, 0.085f, 0.925f, 0.161f, Palette.Mint, Palette.Ink, 31);

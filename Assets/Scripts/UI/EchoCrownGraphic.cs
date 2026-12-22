@@ -29,7 +29,7 @@ namespace Horizon.UI
                 Vector2 across = new Vector2(-direction.y, direction.x);
                 float length = (i % 3 == 0 ? 0.7f : 0.32f) * radius;
                 Vector2 start = r.center + direction * radius;
-                Color inner = color; inner.a *= fade * 0.65f;
+                Color inner = color; inner.a *= fade * 0.65f * VisualPreferences.Draw.Light;
                 Color outer = inner; outer.a = 0;
                 int v = vh.currentVertCount;
                 vh.AddVert(start - across * 2.1f, inner, Vector2.zero);

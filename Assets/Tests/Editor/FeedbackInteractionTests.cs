@@ -80,7 +80,7 @@ namespace Horizon.Tests
         [Test]
         public void ArtShadersImportWithoutCompilationErrors()
         {
-            foreach (string name in new[] { "HorizonLit", "HorizonGlow", "HorizonAtmosphere", "HorizonContact", "HorizonBloom", "HorizonRewardAura" })
+            foreach (string name in new[] { "HorizonLit", "HorizonGlow", "HorizonAtmosphere", "HorizonContact", "HorizonBloom", "HorizonRewardAura", "HorizonRevealField" })
             {
                 Shader shader = Resources.Load<Shader>(name);
                 Assert.IsNotNull(shader, name);
@@ -169,7 +169,21 @@ namespace Horizon.Tests
                 destinationDay = 1, delta = PracticeReward.FromTicks(new[] { 882, -7, 0, 0, 0, 0 }), meaning = "第二条" });
             Set(app,"session",session); Set(app,"archive",archive); Call(app,"ShowFeedback");
             yield return new WaitForSecondsRealtime(0.35f);
+            ButtonNamed(app,"Play prize draw").onClick.Invoke();
+            yield return null;
+            ButtonNamed(app,"Reveal star 0").onClick.Invoke();
+            ButtonNamed(app,"Reveal star 1").onClick.Invoke();
+            Assert.AreEqual(1,new PrizeDraw(archive.pendingFeedback).Count,"A second tap during the flip cannot draw twice.");
+            yield return null;
+            ButtonNamed(app,"Prize alternative").onClick.Invoke();
+            int credited=archive.wallet.shine;
+            Assert.Greater(credited,0);
+            ButtonNamed(app,"Prize primary").onClick.Invoke();
+            yield return null;
+            Assert.IsFalse(ButtonNamed(app,"Play prize draw").interactable);
             ButtonNamed(app,"Review echo details").onClick.Invoke();
+            Assert.IsFalse(ButtonNamed(app,"Play prize draw").interactable);
+            Assert.AreEqual(credited,archive.wallet.shine);
             yield return new WaitForSecondsRealtime(0.35f);
             Button next = ButtonNamed(app,"Continue result");
             Assert.That(next.GetComponentInChildren<Text>().text, Does.Contain("下一条回声"));

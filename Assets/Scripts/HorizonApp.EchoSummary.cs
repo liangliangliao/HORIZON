@@ -23,7 +23,7 @@ namespace Horizon
                 TextAnchor.MiddleLeft, 0.075f, 0.835f, 0.925f, 0.915f);
             View.Label(root, "Echo bundle context", "以下是今天到期的后果。每行列出原行动和本次实际入账。", 32, Palette.Text,
                 TextAnchor.MiddleLeft, 0.075f, 0.77f, 0.925f, 0.83f);
-            RectTransform viewport = View.Rect(root, "Echo summary scroll", 0.075f, 0.275f, 0.925f, 0.75f);
+            RectTransform viewport = View.Rect(root, "Echo summary scroll", 0.075f, 0.275f, 0.925f, 0.679f);
             viewport.gameObject.AddComponent<RectMask2D>();
             Image hit = viewport.gameObject.AddComponent<Image>(); hit.color = Color.clear;
             ScrollRect scroll = viewport.gameObject.AddComponent<ScrollRect>(); scroll.viewport = viewport; scroll.horizontal = false;
@@ -40,6 +40,7 @@ namespace Horizon
                 View.Label(row, "Echo actual changes", PlayExperience.NowLabel(beat.delta), 34, Palette.Text,
                     TextAnchor.MiddleLeft, 0.035f, 0.07f, 0.965f, 0.52f);
             }
+            AddPrizeEntry(.195f,.689f,.805f,.752f);
             View.Label(root, "Echo scroll hint", "可上下滑动查看全部来源 · 资源已经结算并保存", 27, Palette.Muted,
                 TextAnchor.MiddleCenter, 0.075f, 0.226f, 0.925f, 0.27f);
             View.Button(root, "Review echo details", "逐条细看", () => { receipt.detailed = true; Save(); ShowFeedback(); },

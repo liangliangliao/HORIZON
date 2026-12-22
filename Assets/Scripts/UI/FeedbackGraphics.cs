@@ -88,7 +88,7 @@ namespace Horizon.UI
             if(VisualPreferences.Paused) return;
             age += Time.unscaledDeltaTime;
             float t = Mathf.Clamp01(age / 0.75f);
-            transform.localScale = Vector3.one * (VisualPreferences.ReducedMotion?1:Mathf.Lerp(0.35f, 2.8f, 1 - (1 - t) * (1 - t)));
+            transform.localScale = Vector3.one * (VisualPreferences.ReducedMotion?1:Mathf.Lerp(0.35f, 2.8f*VisualPreferences.Draw.Light, 1 - (1 - t) * (1 - t)));
             graphic.color = new Color(tint.r, tint.g, tint.b, tint.a * (1 - t));
             if (t >= 1) Destroy(gameObject);
         }
@@ -137,9 +137,10 @@ namespace Horizon.UI
         {
             if(VisualPreferences.Paused) return;
             age += Time.unscaledDeltaTime;
-            float t = Mathf.Clamp01((age - 0.5f) / 0.7f);
+            // The first flight reaches the wallet at .90 s, then successive stars land .025 s apart.
+            float t = VisualPreferences.Draw.Sparks<=0 ? 1 : Mathf.Clamp01((age-.90f)/.36f);
             label.text = "星尘 " + Mathf.RoundToInt(Mathf.Lerp(From, To, ImmersiveMotion.Flight(t)));
-            transform.localScale = Vector3.one * (VisualPreferences.ReducedMotion?1:1+ImmersiveMotion.Punch(age-1.12f,.22f)*.065f);
+            transform.localScale = Vector3.one * (VisualPreferences.ReducedMotion?1:1+ImmersiveMotion.Punch(age-.90f,.29f)*.088f*VisualPreferences.Draw.Kick);
             if (t >= 1) enabled = false;
         }
     }

@@ -22,7 +22,8 @@ namespace Horizon.UI
 
         public void Sample(float age, float charge, EnergyRelease release, float seed, Vector2 origin, bool echo, bool reduced)
         {
-            bool visible = !reduced && (charge > .004f || release.Flash + release.Fire + release.Wave > .004f);
+            float power = VisualPreferences.Draw.Light;
+            bool visible = power > .001f && !reduced && (charge > .004f || release.Flash + release.Fire + release.Wave > .004f);
             if (!visible)
             {
                 Clear();
@@ -37,7 +38,7 @@ namespace Horizon.UI
             }
             field.SetVector("_Cue", new Vector4(age, charge, seed, rectTransform.rect.width / Mathf.Max(1, rectTransform.rect.height)));
             field.SetVector("_Energy", new Vector4(release.Flash, release.Fire, release.Wave, echo ? 1 : 0));
-            field.SetVector("_Origin", new Vector4(origin.x, origin.y, EnergyRelease.WaveTravel(age), echo?.86f:1));
+            field.SetVector("_Origin", new Vector4(origin.x, origin.y, EnergyRelease.WaveTravel(age), (echo ? .86f : 1) * power));
             if (!gameObject.activeSelf) gameObject.SetActive(true);
         }
 

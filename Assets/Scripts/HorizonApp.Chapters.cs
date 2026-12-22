@@ -125,6 +125,7 @@ namespace Horizon
             View.Label(root, "Chapter verdict", arrived ? "LIVE THE FUTURE" : "这次，停在了这里", 44, arrived ? Palette.Mint : Palette.Coral, TextAnchor.MiddleCenter, 0.06f, 0.84f, 0.94f, 0.94f);
             View.Label(root, "Chapter result", c.Goal + "\n" + (arrived ? "困难之后，你实际恢复过，又重新出发。" : "机会关闭了。来路会留下，下一次可以不同。"), 35, Palette.Text,
                 TextAnchor.MiddleCenter, 0.07f, 0.68f, 0.93f, 0.825f);
+            AddPrizeEntry(.196f,.521f,.804f,.596f);
             View.Fill(root, "Chapter finale foreground", Palette.Ink, 0, 0, 1, 0.47f);
             View.Label(root, "Chapter resilience", "准备 → 反馈 → 恢复 → 再行动\n" + (arrived ? "这些实际发生的节点，连接到了目标。" : "看看哪一步中断，再试一次。"), 32, Palette.Text,
                 TextAnchor.MiddleCenter, 0.07f, 0.325f, 0.93f, 0.45f);

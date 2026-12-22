@@ -183,9 +183,9 @@ namespace Horizon.UI
             if(cinemaTension==null || !cinemaTension.SourceCloseup)
             {
                 Vector3 direction=(look-camera).normalized;
-                camera+=direction*(energyFrame.Inward*.48f-energyFrame.Recoil*.24f);
+                camera+=direction*(energyFrame.Inward*.48f-energyFrame.Recoil*.24f)*VisualPreferences.Draw.Kick;
             }
-            movieLight.intensity+=energyFrame.Inward*.42f+energyFrame.Burst*1.25f;
+            movieLight.intensity+=(energyFrame.Inward*.42f+energyFrame.Burst*1.25f)*VisualPreferences.Draw.Light;
         }
 
         private void FrameImmersion()
@@ -200,7 +200,8 @@ namespace Horizon.UI
             float gather=actionClose && energyFrame.Time>=lifeAction.Impact?
                 .26f+.52f*Smooth(lifeAction.Impact+.25f,lifeAction.Reveal-.18f,energyFrame.Time):0;
             float charge=Mathf.Max(energyFrame.Inward,Mathf.Max(lifePressure*.92f,gather));
-            bool visible=moviePlan.Orbit==null && !moviePlan.RecordedEcho && (relayPlan==null || relayPlan.Nodes.Count==0) &&
+            float power=VisualPreferences.Draw.Light;
+            bool visible=power>0 && moviePlan.Orbit==null && !moviePlan.RecordedEcho && (relayPlan==null || relayPlan.Nodes.Count==0) &&
                 (cinematicEnergy.Celebrates || charge>0 || lifeBurst>.003f) && !preferences.reducedMotion && !InResultShot;
             immersionStage.gameObject.SetActive(visible);
             if(!visible) return;
@@ -245,13 +246,13 @@ namespace Horizon.UI
                 material.SetFloat("_Layer",foreground?3:i);
                 material.SetFloat("_Seed",cinematicEnergy.Seed);
                 material.SetFloat("_Clock",energyFrame.Time);
-                material.SetFloat("_Charge",charge*(1-energyFrame.Settlement));
-                material.SetFloat("_Burst",tensionFrame.Silent || moviePhase==CinematicPhase.HitStop?0:Mathf.Max(energyFrame.Burst,lifeBurst));
-                material.SetFloat("_Afterglow",energyFrame.Afterglow);
+                material.SetFloat("_Charge",power*(charge*(1-energyFrame.Settlement)));
+                material.SetFloat("_Burst",power*(tensionFrame.Silent || moviePhase==CinematicPhase.HitStop?0:Mathf.Max(energyFrame.Burst,lifeBurst)));
+                material.SetFloat("_Afterglow",power*(energyFrame.Afterglow));
                 material.SetFloat("_ReleaseAge",release.Age);
-                material.SetFloat("_Flash",foreground || i==0 && budget==1 && impact?release.Flash:0);
-                material.SetFloat("_Fire",foreground?release.Fire:i==0 && impact?release.Fire*.47f:0);
-                material.SetFloat("_Wave",i==0 && impact?release.Wave:0);
+                material.SetFloat("_Flash",power*(foreground || i==0 && budget==1 && impact?release.Flash:0));
+                material.SetFloat("_Fire",power*(foreground?release.Fire:i==0 && impact?release.Fire*.47f:0));
+                material.SetFloat("_Wave",power*(i==0 && impact?release.Wave:0));
             }
         }
 

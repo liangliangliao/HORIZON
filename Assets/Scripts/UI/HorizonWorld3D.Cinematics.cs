@@ -236,7 +236,7 @@ namespace Horizon.UI
                     CueSound(ImpactVoice(moviePlan.Event.kind),.26f+.57f*strength);
                     if(moviePlan.Event.tier>=RewardTier.Major) PlayRevealShimmer(.22f+.3f*strength);
                     MasterHaptics.Impact(moviePlan.Event,preferences);
-                    if(!preferences.reducedMotion) { shake=moviePlan.Event.tier>=RewardTier.Epic?.085f:.022f; if(bloom!=null) bloom.Echo=.45f; }
+                    if(!preferences.reducedMotion) { shake=moviePlan.Event.tier>=RewardTier.Epic?.085f:.022f; if(bloom!=null) bloom.Echo=.45f*VisualPreferences.Draw.Light; }
                 }
                 bool losing = spectacle.Style==RewardSpectacleStyle.Loss;
                 if(losing) moviePlayer.GetComponent<HorizonActor>().TiredUntil = Time.unscaledTime + moviePlan.Duration;
@@ -260,6 +260,8 @@ namespace Horizon.UI
         }
         private void CueSound(AudioClip clip,float volume)
         {
+            volume *= VisualPreferences.Draw.Volume;
+            if(volume <= 0 || clip == null) return;
 #if UNITY_EDITOR
             if((moviePlan!=null || caseVisualStarted) && !paused && !movieMuted && !caseSilent && clip!=null)
                 recordedCinemaSounds.Add(new RecordedCinemaSound { Time=recordedSoundTime,Volume=volume,Clip=clip });
@@ -279,7 +281,7 @@ namespace Horizon.UI
             if(moviePlan!=null && (moviePlan.Event.kind==DomainEventKind.RealityNode || moviePlan.Event.kind==DomainEventKind.RealityConvergence)) return;
             movieParticles.transform.position=position;
             int remaining = Mathf.Max(0, ParticleBudget - movieParticles.particleCount);
-            movieParticles.Emit(Mathf.Min(requested, remaining));
+            movieParticles.Emit(Mathf.Min(Mathf.RoundToInt(requested*VisualPreferences.Draw.Sparks), remaining));
         }
         private void SetMovieColor(Transform item,Color tint)
         {
@@ -399,7 +401,7 @@ namespace Horizon.UI
             if(!preferences.reducedMotion && !frozen && !tensionFrame.Silent && moviePlan.Orbit==null)
             {
                 float anticipation=Mathf.Pow(Mathf.Max(energyFrame.Inward,lifePressure),4)*(.008f+.018f*(int)moviePlan.Event.tier/6f);
-                WorldCamera.transform.position+=new Vector3(Mathf.Sin(time*65),Mathf.Cos(time*73),0)*(shake+anticipation);
+                WorldCamera.transform.position+=new Vector3(Mathf.Sin(time*65),Mathf.Cos(time*73),0)*(shake+anticipation)*VisualPreferences.Draw.Kick;
             }
             ApplyCinematicCamera(look,CinematicFieldOfView(time));
             if(optics.Defocus>.001f && focusTarget!=null && focusTarget.gameObject.activeSelf)

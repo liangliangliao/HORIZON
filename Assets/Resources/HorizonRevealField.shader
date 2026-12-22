@@ -56,7 +56,15 @@ Shader "Horizon/RevealField"
                     float gather = _Cue.y * (.040 * broad + filament + .060 * smoothstep(.55,1.27,edge) * grain);
                     float shade = _Cue.y * (.28+.33*hold) * smoothstep(.19,.74,r);
                     half3 tint = lerp(violet,gold,smoothstep(-1.04,-.24,age)*.86);
-                    return half4(tint*gather,saturate(gather+shade))*_Origin.w;
+                    // Two broken rings spiral into the lock, then freeze at the hold.
+                    float closeRadius = .048 + .25 * saturate((-age - .18) / 1.12);
+                    float arc = abs(r - closeRadius + .011 * sin(spin*3 + age*8));
+                    float arc2 = abs(r - closeRadius*1.43 + .014 * cos(spin*4 - age*9));
+                    float edgeA = (1 - smoothstep(.001,.012,arc)) * saturate(sin(angle*3+age*6));
+                    float edgeB = (1 - smoothstep(.001,.008,arc2)) * saturate(cos(angle*5-age*5));
+                    float braid = (edgeA + edgeB*.61)*_Cue.y*(.73-.52*hold);
+                    float density = saturate((gather + braid + shade)*_Origin.w);
+                    return half4(min(density, (tint*gather + gold*braid)*_Origin.w),density);
                 }
 
                 // Keep the echo's white core around the contact point. Fire
@@ -90,14 +98,23 @@ Shader "Horizon/RevealField"
                 float fanLight = flood * (.22 + fans*.89) * (1-smoothstep(radius + .07,radius + .40,r));
                 float crown = flood * (1 - smoothstep(.006,.067,abs(p.y+.18*p.x))) * .62;
 
-                float alpha = saturate(flash + sweep + rim + bloom + streak + undertone + fanLight + crown);
-                half3 rgb = light * flash + lerp(copper,light,saturate(crest*.89+lightning*.49)) * sweep
+                // A delayed amber fan overtakes the first front. Only the outer
+                // field lights a second time so the counter stays readable.
+                float outside = smoothstep(.046,.19,r);
+                float flare = pow(saturate(.5 + .5*sin(31*angle + 4*sin(spin*5) - 6*age)),12);
+                float band = abs(r - (.078 + .62*max(0,age-.21)));
+                float glints = outside*wake*smoothstep(.18,.36,age) *
+                    ((1-smoothstep(.003,.038,band))*(.31+.52*flare) +
+                     flare*.53*(1-smoothstep(.16,.62,band)));
+                float alpha = saturate(glints + flash + sweep + rim + bloom + streak + undertone + fanLight + crown);
+                half3 rgb = lerp(gold,light,flare)*glints + light * flash + lerp(copper,light,saturate(crest*.89+lightning*.49)) * sweep
                     + lerp(copper,violet,late*.58) * rim + gold * bloom + light * streak + violet * undertone
                     + lerp(gold,light,fans*.69) * fanLight + gold*crown;
                 // Let the reader show through behind the outgoing ring. Keep
                 // the edge of the expanding shock and the initial core bright.
                 float readerWindow = _Energy.w * smoothstep(.19,.40,age) * (1-smoothstep(.028,.145,r));
-                return half4(min(rgb,alpha),alpha)*(_Origin.w*(1-.64*readerWindow));
+                float intensity = _Origin.w*(1-.64*readerWindow);
+                return saturate(half4(min(rgb,alpha),alpha)*intensity);
             }
             ENDCG
         }

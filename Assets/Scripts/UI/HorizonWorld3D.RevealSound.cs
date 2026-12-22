@@ -91,6 +91,7 @@ namespace Horizon.UI
                 if(!CrossedRevealCue(previous,time,at)) continue;
                 SetPracticeAudioTime(at);
                 CueSound(revealContacts[film.GainSlot(axis)],.41f);
+                if(film.GainSlot(axis)==0) CueSound(PrizeClip(PrizeSound.Double),.39f);
                 MasterHaptics.Cue(13,36,preferences);
             }
         }

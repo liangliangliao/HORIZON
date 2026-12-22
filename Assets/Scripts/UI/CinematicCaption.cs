@@ -210,7 +210,9 @@ namespace Horizon.UI
             if(plan.RecordedEcho)
             {
                 float age=frame.Time-RecordedEchoStory.ImpactAt;
-                releaseField.Sample(age,0,
+                float pose = Mathf.Min(frame.Time, RecordedEchoStory.HoldAt);
+                float charge = RecordedEchoStory.ReaderAt(pose).Charge;
+                releaseField.Sample(age < 0 ? pose - RecordedEchoStory.ImpactAt : age,charge,
                     CinematicEnergy.RecordedEchoRelease(age),revealSeed,director.EchoRevealOrigin,true,VisualPreferences.ReducedMotion);
             }
             else releaseField.Clear();
@@ -311,9 +313,9 @@ namespace Horizon.UI
             }
 
             float sx=VisualPreferences.ReducedMotion?0:
-                (Mathf.Sin(frame.Time*71)+Mathf.Sin(frame.Time*113)*.45f)*frame.Tremor;
+                (Mathf.Sin(frame.Time*71)+Mathf.Sin(frame.Time*113)*.45f)*frame.Tremor*VisualPreferences.Draw.Kick;
             float sy=VisualPreferences.ReducedMotion?0:
-                (Mathf.Cos(frame.Time*83)+Mathf.Sin(frame.Time*47)*.35f)*frame.Tremor;
+                (Mathf.Cos(frame.Time*83)+Mathf.Sin(frame.Time*47)*.35f)*frame.Tremor*VisualPreferences.Draw.Kick;
             Style(Title,frame.TitleScale,new Vector2(sx*2.2f,sy*1.35f),frame.EndAlpha,
                 Color.Lerp(accent,Color.white,frame.Flash*.52f),frame.Glow,.08f,8,true);
             Style(Phase,.96f+frame.CopyAlpha*.04f,new Vector2(-sx*.45f,sy*.25f),frame.CopyAlpha*frame.EndAlpha,
@@ -329,7 +331,8 @@ namespace Horizon.UI
             Color resultColor=outcome.Negative?Palette.Coral:Palette.Gold;
             if(plan.Outcome.WalkRecovery && outcome.HasResource && plan.Outcome.Changes[outcome.Index].Axis==0)
                 resultColor=Palette.Mint;
-            Color radiance=resultColor; radiance.a=revealAlpha;
+            revealScale=1+(revealScale-1)*VisualPreferences.Draw.Kick;
+            Color radiance=resultColor; radiance.a=Mathf.Clamp01(revealAlpha*VisualPreferences.Draw.Light);
             if(plan.RecordedEcho) radiance.a*=.36f;
             outcomeLight?.Sample(outcome.Visible?outcome.Age:-1,radiance,VisualPreferences.ReducedMotion,outcome.Negative);
             Style(Multiplier,revealScale,Vector2.zero,revealAlpha,resultColor,.65f+frame.Glow*.35f,.16f,2,true);
@@ -347,7 +350,7 @@ namespace Horizon.UI
             pose.Rect.localScale=pose.Scale*scale;
             pose.Rect.anchoredPosition=pose.Position+offset;
             tint.a=pose.Color.a*Mathf.Clamp01(alpha); text.color=tint;
-            CinematicTypography.Present(text,Color.Lerp(accent,Palette.Gold,.58f),glow,outline,tracking,bold);
+            CinematicTypography.Present(text,Color.Lerp(accent,Palette.Gold,.58f),glow*VisualPreferences.Draw.Light,outline,tracking,bold);
         }
 
         private void OnDestroy()

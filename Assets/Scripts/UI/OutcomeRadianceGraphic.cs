@@ -24,6 +24,19 @@ namespace Horizon.UI
                 Band(mesh,center,r.size,a,b,.38f,1,.13f+pulse*.13f,0);
             }
             if(reduced || negative) return;
+            // A second, broken ellipse clears the number as it lands.
+            float sweep=Mathf.Clamp01((age-.105f)/.68f);
+            if(sweep>0 && sweep<1)
+            {
+                float ring=.35f+.76f*(1-(1-sweep)*(1-sweep));
+                for(int i=0;i<48;i++)
+                {
+                    float a=i*Mathf.PI/24+sweep*.75f;
+                    float glint=Mathf.Sin(sweep*Mathf.PI)*(.24f+.16f*Mathf.Sin(a*6));
+                    Band(mesh,center,r.size,a,a+.102f,ring-.06f,ring,0,glint);
+                    Band(mesh,center,r.size,a,a+.102f,ring,ring+.02f,glint,0);
+                }
+            }
             for(int i=0;i<24;i++)
             {
                 float a=i*2.399963f+turn,width=.009f+(i%3)*.004f;

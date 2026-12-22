@@ -9,6 +9,7 @@ namespace Horizon.UI
     {
         public static bool ReducedMotion;
         public static bool Paused;
+        public static DrawTuning Draw = new DrawTuning(new PlayerPreferences());
     }
 
     public sealed partial class HorizonWorld3D
@@ -28,6 +29,7 @@ namespace Horizon.UI
         {
             preferences = value ?? new PlayerPreferences();
             VisualPreferences.ReducedMotion=preferences.reducedMotion;
+            VisualPreferences.Draw = new DrawTuning(preferences);
             if (movieParticles != null)
             {
                 var budget = movieParticles.main; int cap = preferences.batterySaver ? 12 : 64;

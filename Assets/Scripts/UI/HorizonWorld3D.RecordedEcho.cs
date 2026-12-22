@@ -324,16 +324,16 @@ namespace Horizon.UI
             movieLight.range=4.4f;
             movieLight.color=Color.Lerp(Color.Lerp(echoTint,EchoGold,Mathf.Max(charge,impact)),
                 new Color(1f,.87f,.71f),prize);
-            movieLight.intensity=.24f+1.93f*charge+1.38f*release.Flash+1.46f*release.Fire+1.05f*prize;
-            if(bloom!=null) bloom.Echo=LowCostEffects?0:.065f*release.Flash+.069f*release.Fire;
+            movieLight.intensity=.24f+1.93f*charge+(1.38f*release.Flash+1.46f*release.Fire)*VisualPreferences.Draw.Light+1.05f*prize;
+            if(bloom!=null) bloom.Echo=LowCostEffects?0:(.065f*release.Flash+.069f*release.Fire)*VisualPreferences.Draw.Light;
             optics.Clear();
 
             bool wide=cinematicOverviewRequested || still;
             float forward=wide?0:.46f*Smooth(.64f,1.57f,pose)+.54f*Smooth(1.70f,RecordedEchoStory.HoldAt,pose);
             float back=wide?0:Smooth(settle-.16f,moviePlan.Duration-.32f,pose);
             float aspect=Mathf.Max(.30f,Mathf.Min(.58f,WorldCamera.aspect));
-            float distance=Mathf.Max(3.0f,1.64f/aspect)+.53f*back-.75f*forward-.16f*touch+.68f*impact+(wide?.78f:0);
-            float lens=43f-6*forward+5*impact+4*back;
+            float distance=Mathf.Max(3.0f,1.64f/aspect)+.53f*back-.75f*forward-.16f*touch+.68f*impact*VisualPreferences.Draw.Kick+(wide?.78f:0);
+            float lens=43f-6*forward+5*impact*VisualPreferences.Draw.Kick+4*back;
             Vector3 look=Vector3.Lerp(new Vector3(-.33f,1.51f,2.26f),new Vector3(.16f,1.46f,2.22f),forward);
             look=Vector3.Lerp(look,new Vector3(-.05f,1.47f,2.27f),back);
             if(wide) look=new Vector3(-.08f,1.51f,2.26f);
@@ -500,6 +500,12 @@ namespace Horizon.UI
         private void PlayRecordedEchoContacts(float previous,float now)
         {
             if(paused || preferences.reducedMotion) return;
+            float converge=RecordedEchoStory.ConvergenceAt(echoActiveObjects.Count);
+            if(echoActiveObjects.Count>1 && CrossedRevealCue(previous,now,converge))
+            {
+                SetPracticeAudioTime(converge);
+                CueSound(PrizeClip(PrizeSound.Finale),.48f);
+            }
             for(int i=0;i<echoGuideNotes.Length;i++)
             {
                 float at=RecordedEchoStory.GuideAt(i);
@@ -521,6 +527,7 @@ namespace Horizon.UI
                 SetPracticeAudioTime(at);
                 PrepareRevealSounds();
                 CueSound(revealContacts[i],.43f);
+                CueSound(PrizeClip(PrizeSound.Chime),.34f);
                 MasterHaptics.Cue(16,51,preferences);
             }
         }
