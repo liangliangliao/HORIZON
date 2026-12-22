@@ -116,7 +116,9 @@ namespace Horizon.Game
 
         public bool Continue()
         {
-            if (Phase != DrawPhase.Decide || ticket.continued) return false;
+            // Exactly one stop face exists. Only the live phase can consume it.
+            // The persisted flag is a replay input, possibly already set by another reader.
+            if (Phase != DrawPhase.Decide) return false;
             ticket.continued = true; Phase = DrawPhase.Select;
             return true;
         }
@@ -125,11 +127,13 @@ namespace Horizon.Game
 
         public void FastFinish()
         {
-            while (Phase != DrawPhase.Complete)
+            // At most one pick and one decision per remaining position.
+            for (int i = Count; i < Limit && Phase != DrawPhase.Complete; i++)
             {
-                if (Phase == DrawPhase.Decide) Continue();
-                else Pick(NextSlot);
+                if (Phase == DrawPhase.Decide && !Continue()) break;
+                if (!Pick(NextSlot)) break;
             }
+            if (Phase != DrawPhase.Complete) Bank();
         }
 
         public bool Credit(FeedbackRecord receipt, RewardWallet wallet)

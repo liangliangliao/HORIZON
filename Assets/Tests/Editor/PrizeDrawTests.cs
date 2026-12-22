@@ -62,6 +62,25 @@ namespace Horizon.Tests
         }
 
         [Test]
+        public void TwoReadersOfTheSameStopFinishAndOnlyOneCreditsTheWallet()
+        {
+            var receipt=Example();
+            var wallet=new RewardWallet();
+            var first=new PrizeDraw(receipt);
+            first.Pick(3);
+            var restored=new PrizeDraw(receipt);
+            Assert.AreEqual(DrawPhase.Decide,restored.Phase);
+            first.FastFinish();
+            restored.FastFinish();
+            Assert.AreEqual(first.Limit,first.Count);
+            Assert.AreEqual(first.Score,restored.Score);
+            Assert.AreEqual(DrawPhase.Complete,restored.Phase);
+            Assert.IsTrue(first.Credit(receipt,wallet));
+            Assert.IsFalse(restored.Credit(receipt,wallet));
+            Assert.AreEqual(first.Score,wallet.shine);
+        }
+
+        [Test]
         public void AHiddenFaceCannotChangeAcrossRestoresAndPickOrderIsMeaningful()
         {
             for(int day=1;day<=30;day++)
@@ -75,7 +94,7 @@ namespace Horizon.Tests
                     d.Pick(slot);
                     Assert.IsFalse(seen[(int)d.Last.Face]);
                     seen[(int)d.Last.Face]=true;
-                    var other=new PrizeDraw(receipt);
+                    var other=new PrizeDraw(JsonUtility.FromJson<FeedbackRecord>(JsonUtility.ToJson(receipt)));
                     Assert.AreEqual(d.Last.Face,other.Last.Face);
                     d.FastFinish(); other.FastFinish();
                     Assert.AreEqual(d.Score,other.Score);
