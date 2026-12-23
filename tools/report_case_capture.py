@@ -22,7 +22,7 @@ def main(folder):
     assert rows and len(frames) == len(rows) == int((folder / "complete.txt").read_text())
     assert frames == [folder / f"frame-{i:05}.jpg" for i in range(len(rows))]
 
-    first_release = next((int(row["frame"]) for row in rows if "开匣" in row["stage"]), 0)
+    first_release = next((int(row["frame"]) for row in rows if "揭晓 · " in row["stage"]), 0)
     offsets = {-78, -60, -46, -31, -18, -5, 0, 2, 5, 10, 19, 33, 43, 50, 57, 70, 91}
     samples = sorted({min(len(rows) - 1, max(0, first_release + offset)) for offset in offsets})
     if folder.name != "reduced":

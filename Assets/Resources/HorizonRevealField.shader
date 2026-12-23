@@ -50,12 +50,18 @@ Shader "Horizon/RevealField"
                 float spokes = pow(saturate(.5 + .5 * sin(spin * 19 + sin(spin * 6) * 1.7 + r * sin(spin*3))), 9);
                 if (age < 0)
                 {
-                    float hold = step(-.191,age);
+                    float hold = step(lerp(-.192,-.252,_Energy.w),age);
                     float inward = pow(saturate(.5+.5*sin(r*43 + age*29 + sin(spin*6)*1.55)), 6);
                     float filament = .82 * spokes * inward * broad * (1 - hold*.88);
                     float gather = _Cue.y * (.040 * broad + filament + .060 * smoothstep(.55,1.27,edge) * grain);
-                    float shade = _Cue.y * (.28+.33*hold) * smoothstep(.19,.74,r);
-                    half3 tint = lerp(violet,gold,smoothstep(-1.04,-.24,age)*.86);
+                    float shade = _Cue.y * (.50+.38*hold) * smoothstep(.13,.59,r);
+                    // The remaining light collapses to the subject before the strike.
+                    float rimPulse = .30 * (1 - smoothstep(.003,.032,abs(r - .29 + .21*_Cue.y)));
+                    float streaks = pow(saturate(.5+.5*sin(47*spin+sin(13*spin)*5)),18);
+                    float comet = streaks*inward*smoothstep(.072,.23,r)*(1-smoothstep(.31,.65,r));
+                    gather += (rimPulse + comet)*_Cue.y*_Cue.y*(1-hold);
+                    gather *= 1-.69*hold;
+                    half3 tint = lerp(violet,gold,smoothstep(-2.14,-.24,age)*.94);
                     // Two broken rings spiral into the lock, then freeze at the hold.
                     float closeRadius = .048 + .25 * saturate((-age - .18) / 1.12);
                     float arc = abs(r - closeRadius + .011 * sin(spin*3 + age*8));
@@ -94,7 +100,7 @@ Shader "Horizon/RevealField"
                 float undertone = (wake*.27 + body*.14) * late * smoothstep(.38,1.17,edge) * grain;
                 // The archive release sends the bright fronts out from the reader.
                 float fans = pow(saturate(.54 + .46 * sin(spin * 11 + sin(spin*7)*1.13 + r*2)), 4);
-                float flood = _Energy.w * (wake*.27 + body*.30) * (1-smoothstep(.35,1.02,age));
+                float flood = lerp(.79,1.0,_Energy.w) * (wake*.27 + body*.30) * (1-smoothstep(.35,1.02,age));
                 float fanLight = flood * (.22 + fans*.89) * (1-smoothstep(radius + .07,radius + .40,r));
                 float crown = flood * (1 - smoothstep(.006,.067,abs(p.y+.18*p.x))) * .62;
 

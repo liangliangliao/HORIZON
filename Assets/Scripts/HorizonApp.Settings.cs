@@ -72,7 +72,7 @@ namespace Horizon
 
         private void HandleBack()
         {
-            if(prizePanel!=null) { prizePanel.Leave(); return; }
+            if(themePreview) { EndThemePreview(); return; }
             if(practicePage!=null) { if(!session.HasChosen) LeavePractice(); return; }
             if (busy) { backRequested = true; return; }
             if (overlay != null)

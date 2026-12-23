@@ -243,7 +243,7 @@ namespace Horizon.UI
             Burst(Avatar.position + Vector3.up * 1.4f, Palette.Gold, Mathf.Clamp(amount * 4, 12, 48));
             pulse = 1;
             shake = cascade ? 0.14f : 0.05f;
-            CueSound(PrizeClip(cascade ? PrizeSound.Finale : PrizeSound.Double),.65f);
+            CueSound(sounds[cascade?2:0],.65f);
             if(VisualPreferences.Draw.Light>0) WorldRipple(Avatar.position + Vector3.up * 0.06f, cascade ? warmLight : portalLight, cascade ? 1.3f : 0.8f);
             if (bloom != null && !preferences.reducedMotion) bloom.Echo = (cascade ? 0.65f : 0.25f)*VisualPreferences.Draw.Light;
         }

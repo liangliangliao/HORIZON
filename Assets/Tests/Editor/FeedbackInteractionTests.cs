@@ -1,3 +1,4 @@
+using System.IO;
 using System.Collections;
 using System.Reflection;
 using System.Linq;
@@ -169,21 +170,9 @@ namespace Horizon.Tests
                 destinationDay = 1, delta = PracticeReward.FromTicks(new[] { 882, -7, 0, 0, 0, 0 }), meaning = "第二条" });
             Set(app,"session",session); Set(app,"archive",archive); Call(app,"ShowFeedback");
             yield return new WaitForSecondsRealtime(0.35f);
-            ButtonNamed(app,"Play prize draw").onClick.Invoke();
-            yield return null;
-            ButtonNamed(app,"Reveal star 0").onClick.Invoke();
-            ButtonNamed(app,"Reveal star 1").onClick.Invoke();
-            Assert.AreEqual(1,new PrizeDraw(archive.pendingFeedback).Count,"A second tap during the flip cannot draw twice.");
-            yield return null;
-            ButtonNamed(app,"Prize alternative").onClick.Invoke();
-            int credited=archive.wallet.shine;
-            Assert.Greater(credited,0);
-            ButtonNamed(app,"Prize primary").onClick.Invoke();
-            yield return null;
-            Assert.IsFalse(ButtonNamed(app,"Play prize draw").interactable);
+            Assert.IsNull(ButtonNamed(app,"Play prize draw"));
             ButtonNamed(app,"Review echo details").onClick.Invoke();
-            Assert.IsFalse(ButtonNamed(app,"Play prize draw").interactable);
-            Assert.AreEqual(credited,archive.wallet.shine);
+            Assert.IsNull(ButtonNamed(app,"Play prize draw"));
             yield return new WaitForSecondsRealtime(0.35f);
             Button next = ButtonNamed(app,"Continue result");
             Assert.That(next.GetComponentInChildren<Text>().text, Does.Contain("下一条回声"));
@@ -207,6 +196,91 @@ namespace Horizon.Tests
             Assert.IsNull(restored.pendingFeedback);
             Assert.AreEqual(1,Get<GameSession>(app,"session").Day);
             PlayerPrefs.DeleteKey("HORIZON.PROTOTYPE.V1");
+            yield return new ExitPlayMode();
+        }
+
+        [UnityTest, Timeout(600000)]
+        public IEnumerator ThemePreviewsUseBothRealDirectorsWithoutChangingTheSave()
+        {
+            yield return new EnterPlayMode();
+            var app=Object.FindObjectOfType<HorizonApp>() ?? new GameObject("Preview tests").AddComponent<HorizonApp>();
+            yield return null;
+            var root=Get<RectTransform>(app,"root");
+            var world=Get<HorizonWorld3D>(app,"world");
+            var archive=new ArchiveData {nextRareRun=99};
+            archive.Repair();
+            archive.preferences.sound=false;
+            archive.preferences.haptics=false;
+            archive.preferences.reducedMotion=false;
+            Set(app,"archive",archive);
+            Set(app,"busy",false);
+            Call(app,"ApplyPreferences");
+            Call(app,"DrawSettings");
+            string before=JsonUtility.ToJson(archive);
+            var canvas=root.GetComponentInParent<Canvas>();
+            var priorMode=canvas.renderMode;
+            var priorCamera=canvas.worldCamera;
+            float priorDistance=canvas.planeDistance;
+            int rate=Time.captureFramerate;
+            var camera=new GameObject("Theme review camera",typeof(Camera)).GetComponent<Camera>();
+            camera.enabled=false; camera.cullingMask=1<<5; camera.nearClipPlane=.1f; camera.farClipPlane=20;
+            var target=new RenderTexture(360,640,24); target.Create(); camera.targetTexture=target;
+            var pixels=new Texture2D(360,640,TextureFormat.RGB24,false);
+            try
+            {
+                Time.captureFramerate=12;
+                world.Cinematics.enabled=false;
+                world.WorldCamera.aspect=9f/16;
+                foreach(string id in new[]{"jog","study","tidy"})
+                foreach(bool echo in new[]{false,true})
+                {
+                    var button=ButtonNamed(app,(echo?"Echo ":"Today ")+id);
+                    Assert.NotNull(button);
+                    button.onClick.Invoke();
+                    string path="artifacts/theme-preview/"+id+(echo?"-echo":"-today");
+                    Directory.CreateDirectory(path);
+                    string subject=(echo?"Return of ":"Action • ")+RevealTheme.For(id).Motif;
+                    int last=-1,frame=0;
+                    byte[] mix=null;
+                    bool visible=false;
+                    while(Get<bool>(app,"themePreview") && frame<240)
+                    {
+                        if(last==Time.frameCount) { yield return null; continue; }
+                        last=Time.frameCount;
+                        var stage=world.GetComponentsInChildren<Transform>().FirstOrDefault(o=>o.name==subject);
+                        if(stage!=null && stage.GetComponentsInChildren<Renderer>().Any(r=>r.enabled)) visible=true;
+                        foreach(Transform child in canvas.GetComponentsInChildren<Transform>(true)) child.gameObject.layer=5;
+                        canvas.renderMode=RenderMode.ScreenSpaceCamera; canvas.worldCamera=camera; canvas.planeDistance=5;
+                        HorizonPortraitRenderer.Render(world,camera,canvas,target);
+                        var previous=RenderTexture.active;
+                        try
+                        {
+                            RenderTexture.active=target;
+                            pixels.ReadPixels(new Rect(0,0,360,640),0,0); pixels.Apply();
+                        }
+                        finally { RenderTexture.active=previous; }
+                        File.WriteAllBytes(Path.Combine(path,$"frame-{frame++:D5}.jpg"),pixels.EncodeToJPG(92));
+                        if(frame%6==0) mix=echo?world.RecordedCinemaPcm():world.RecordedPracticePcm();
+                        if(echo) world.Cinematics.Advance(1f/12);
+                        yield return null;
+                    }
+                    Assert.IsTrue(visible,subject);
+                    Assert.IsFalse(Get<bool>(app,"themePreview"),"Preview failed to return to settings: "+id);
+                    Assert.IsNotNull(mix);
+                    Assert.IsTrue(mix.Any(v=>v!=0));
+                    File.WriteAllBytes(Path.Combine(path,"cues.pcm"),mix);
+                    Assert.AreEqual(before,JsonUtility.ToJson(archive));
+                    yield return null;
+                }
+            }
+            finally
+            {
+                Call(app,"EndThemePreview");
+                Call(app,"CloseSettings");
+                canvas.renderMode=priorMode; canvas.worldCamera=priorCamera; canvas.planeDistance=priorDistance;
+                world.Cinematics.enabled=true; Time.captureFramerate=rate; world.WorldCamera.ResetAspect();
+                camera.targetTexture=null; target.Release(); Object.Destroy(target); Object.Destroy(pixels); Object.Destroy(camera.gameObject);
+            }
             yield return new ExitPlayMode();
         }
 

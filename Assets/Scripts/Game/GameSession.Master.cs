@@ -59,12 +59,13 @@ namespace Horizon.Game
             Master.engine.socialPressure = Master.triggers.Contains("promise") || Master.triggers.Contains("friend") ? 2 : 0;
             RefreshExpeditionEngine();
         }
-        private DomainEvent Emit(DomainEventKind kind, CausalNode node, string title, string detail = "", int chain = 0, int sourceDay = 0, string actionText = null, PredictionRecord prediction = null, IEnumerable<MemoryFrame> frames = null, CardSpec actedCard = null)
+        private DomainEvent Emit(DomainEventKind kind, CausalNode node, string title, string detail = "", int chain = 0, int sourceDay = 0, string actionText = null, PredictionRecord prediction = null, IEnumerable<MemoryFrame> frames = null, CardSpec actedCard = null, string sourceCardId = null)
         {
             RewardReceipt receipt = RewardReceipt.Capture(kind, node, CausalNodes, Master.orbitBits, MasterHorizon, Master.triggers.LastOrDefault());
             receipt.frames = MemoryFrame.CopyFrames(frames);
             if (sourceDay > 0 && node?.originHidden != true) receipt.sourceDay = sourceDay;
             if (actionText != null && node?.originHidden != true) receipt.action = actionText;
+            if(node?.originHidden!=true) receipt.sourceCardId=sourceCardId ?? actedCard?.Id ?? receipt.sourceCardId;
             if(actedCard!=null)
             {
                 receipt.destinationDay=actedCard.Delay>0?Day+actedCard.Delay:0;
@@ -312,7 +313,7 @@ namespace Horizon.Game
             if (!UsesMasterRules) return;
             CausalNode n = CausalNodes.Find(x => x.id == echo.nodeId);
             int chain = EchoChainSize(echo);
-            Emit(DomainEventKind.TimeEcho, n, "TIME ECHO", "D" + echo.sourceDay + " 的「" + echo.cardName + "」回来了。", chain, echo.sourceDay, echo.cardName);
+            Emit(DomainEventKind.TimeEcho, n, "TIME ECHO", "D" + echo.sourceDay + " 的「" + echo.cardName + "」回来了。", chain, echo.sourceDay, echo.cardName, sourceCardId:echo.cardId);
             if (chain >= (UsesExpedition && Day <= Master.overdriveUntilDay ? 4 : 5)) { Master.insightPoints += 2; Emit(chain >= 9 ? DomainEventKind.CausalSingularity : DomainEventKind.Cascade, n,
                 chain >= 9 ? "CAUSAL SINGULARITY" : "CASCADE ×" + chain, "过去多个选择形成了真实因果路径。", chain); }
             if (UsesExpedition && Day <= Master.overdriveUntilDay && chain >= 4)

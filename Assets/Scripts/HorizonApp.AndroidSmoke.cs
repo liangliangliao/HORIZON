@@ -282,7 +282,7 @@ namespace Horizon
             Transform fieldRect=take.Find("Screen energy release");
             AndroidSmoke.Require(fieldRect!=null && session.HasChosen && archive.pendingFeedback!=null,"The native case did not reach a committed release.");
             var field=fieldRect.GetComponent<CinematicRevealGraphic>();
-            Transform body=world.GetComponentsInChildren<Transform>().Single(t=>t.name=="Reward case at finished work").Find("Enamel case");
+            Transform body=world.GetComponentsInChildren<Transform>().Single(t=>t.name=="Action • Connection");
             var actual=new PracticeRewardCinematic(session.Actions.Single());
             int captureRate=Time.captureFramerate;
             try
@@ -310,7 +310,7 @@ namespace Horizon
                             "A flash preceded the case's silent hold on Android.");
                     AndroidSmoke.Require(string.IsNullOrEmpty(practiceMeter.text) &&
                         !world.PracticeRewardSubject.gameObject.activeInHierarchy,"The case disclosed the prize during the release.");
-                    CaptureAndroidFrame("09-case-"+phases[index++],body,Vector3.zero);
+                    CaptureAndroidFrame("09-case-"+phases[index++],body,Vector3.up*.29f);
                 }
                 AndroidSmoke.Require(index==timings.Length+1,"The native case did not show all reveal stages.");
             }

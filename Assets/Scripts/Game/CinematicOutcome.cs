@@ -131,6 +131,7 @@ namespace Horizon.Game
                 return new OutcomeFrame(false,false,-1,Heading,"",Origin,0,0,false);
             float age = Math.Max(0,seconds-reveal);
             int count=Changes.Count(change=>change.Amount>0);
+            if(count==0) return new OutcomeFrame(true,false,-1,Heading,"本次暂无新增",Origin,age,1,false);
             string copy=string.Join("　",Changes.Where(change=>change.Amount>0).Select((change,slot)=>(change,slot))
                 .Where(gain=>reducedMotion || seconds>=RecordedEchoStory.ResultShownAt(gain.slot,count))
                 .Select(gain=>gain.change.Copy(reducedMotion?1:RecordedEchoStory.CreditProgress(seconds,

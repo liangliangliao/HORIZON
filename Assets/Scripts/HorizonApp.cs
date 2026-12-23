@@ -144,7 +144,6 @@ namespace Horizon
 
         private void Clear(bool immersive = false)
         {
-            prizePanel=null;
             practicePage=null; practiceOptions=null;
             if(world!=null) world.EndPracticeSet();
             RestoreMasterBackground();
@@ -360,7 +359,7 @@ namespace Horizon
                     ShowThemes();
                 }, 0.1f, y, 0.9f, y + 0.105f, Palette.Panel, i == archive.wallet.theme ? Palette.Mint : Palette.Text, 31);
             }
-            View.Label(overlay, "Cosmetic only", "星辉累计  " + archive.wallet.shine + "  ·  最佳单局  " + archive.wallet.bestShine + "\n星尘用于场景外观，星辉记录开奖成绩。", 27,
+            View.Label(overlay, "Cosmetic only", "行动、回声、因果链都会获得星尘。\n星尘用于场景外观，三种颜色遵循相同规则。", 27,
                 Palette.Muted, TextAnchor.MiddleCenter, 0.09f, 0.155f, 0.91f, 0.265f);
             View.Button(overlay, "Close wardrobe", "返回", () => { Destroy(overlay.gameObject); overlay = null; },
                 0.2f, 0.065f, 0.8f, 0.13f, Palette.Mint, Palette.Ink);
@@ -924,12 +923,31 @@ namespace Horizon
             if(session.UsesMasterRules && transition.Echos.Count>0) archive.seenFirstEcho=true;
             Save();
             PendingEcho strongest = transition.Echos.OrderByDescending(e => CausalGraph.Ancestors(session.CausalNodes, e.nodeId).Count).FirstOrDefault();
-            // Master echoes and their chains are already queued from the actual receipts.
-            // The original interstitial remains for older runs without recorded events.
-            if (strongest != null && !session.UsesMasterRules)
+            // Old runs have no domain event log. A dated practice receipt still
+            // carries the original identity and the exact delta applied by Advance.
+            if(strongest!=null && !session.UsesMasterRules)
             {
-                if (session.EchoChainSize(strongest) >= 3) yield return CascadeSequence(strongest);
-                else yield return EchoSequence(strongest);
+                bool played=false;
+                foreach(PendingEcho echo in transition.Echos)
+                {
+                    if(echo.actualDelta==null || echo.sourceDay<=0 || echo.sourceDay>=session.Day ||
+                        !session.Actions.Any(a=>a.day==echo.sourceDay && a.cardId==echo.cardId && a.practice!=null) ||
+                        session.CausalNodes.Any(n=>n.id==echo.nodeId && n.originHidden)) continue;
+                    var e=new DomainEvent {id="arrival-"+echo.nodeId,day=session.Day,title="时间回声",
+                        kind=DomainEventKind.TimeEcho,tier=RewardTier.Major,detail=echo.echoName,
+                        receipt=new RewardReceipt {sourceCardId=echo.cardId,action=echo.cardName,sourceDay=echo.sourceDay,
+                            resourcesRecorded=true,resources=ResourceMath.Copy(echo.actualDelta)}};
+                    bool finished=false;
+                    PlayMasterSpectacleCore(e,()=>finished=true,true);
+                    while(!finished && overlay!=null) yield return null;
+                    if(!finished) yield break;
+                    played=true;
+                }
+                if(!played)
+                {
+                    if (session.EchoChainSize(strongest) >= 3) yield return CascadeSequence(strongest);
+                    else yield return EchoSequence(strongest);
+                }
             }
             if (archive.pendingFeedback != null) ShowFeedback();
             else if (session.HasPredictionReview) ShowPredictionReview();
@@ -1278,7 +1296,6 @@ namespace Horizon
             {
                 if (!busy) StartCoroutine(RestartSequence());
             }, 0.065f, 0.035f, 0.935f, 0.148f, Palette.Mint, Palette.Ink, 31);
-            AddPrizeEntry(.196f,.615f,.804f,.685f);
             if (animateReward && stars > 0) { world.Reward(stars, run.boss.passed == 3); StarBurst(stars, new Vector2(0.5f, 0.21f)); }
             View.RefreshText(root);
             if (archive.ghostOpen && archive.ghostRun == run.number) ShowGhostResult(run);

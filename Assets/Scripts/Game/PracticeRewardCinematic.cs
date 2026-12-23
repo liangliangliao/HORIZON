@@ -20,6 +20,7 @@ namespace Horizon.Game
         private readonly float strength;
 
         public readonly string EventId;
+        public readonly RevealTheme Theme;
         public readonly float Seed;
         public readonly int Difficulty;
         public bool HasGain { get; }
@@ -28,9 +29,11 @@ namespace Horizon.Game
         {
             if (action == null) throw new ArgumentNullException(nameof(action));
             EventId = action.nodeId;
+            Theme=RevealTheme.For(action.cardId ?? action.practice?.cardId,action.cardName);
             Seed = CinematicEnergy.VisualSeed(EventId);
             Difficulty = action.practice?.difficulty ?? 2;
-            strength = Difficulty == 1 ? .65f : Difficulty == 2 ? .88f : 1;
+            float ratio=action.practiceBudget/(float)PracticeReward.Ceiling(Difficulty);
+            strength=ratio>=.85f?1:ratio>=.55f?.91f:Difficulty==1?.66f:Difficulty==2?.77f:.83f;
             ticks = PracticeReward.Ticks(action.actualNow);
             HasGain = Array.Exists(ticks, value => value > 0);
             int slot = 0;
@@ -40,7 +43,6 @@ namespace Horizon.Game
             finalCosts = FormatChanges(Duration, false, true);
         }
 
-        public static bool Supports(PracticeSet set) => set != PracticeSet.Street && set != PracticeSet.Track;
 
         public int TicksAt(int axis) => ticks[axis];
         public int GainSlot(int axis) => slots[axis];
@@ -94,7 +96,7 @@ namespace Horizon.Game
             if (float.IsNaN(seconds) || float.IsInfinity(seconds)) throw new ArgumentOutOfRangeException(nameof(seconds));
             float time = Math.Max(0, Math.Min(Duration, seconds));
             float age = time - ReleaseTime;
-            if (!HasGain || reducedMotion)
+            if (reducedMotion)
                 return new PracticeRewardCinematicFrame(time, age, 0, 0, 0, HasGain && age >= 0 ? 1 : 0, default);
 
             float pose = age < 0 ? Math.Min(time, HoldTime) : time;
@@ -102,8 +104,7 @@ namespace Horizon.Game
             float second = ImmersiveMotion.Crest(pose, 2.02f, LatchBeats[1], 3.11f);
             float third = ImmersiveMotion.Crest(pose, 3.16f, LatchBeats[2], 4.19f);
             float brace = Window(pose, 4.00f, HoldTime);
-            float charge = age < 0 ? Math.Min(1, .016f + .63f * Window(pose, .97f, HoldTime) +
-                .13f * first + .28f * second + .50f * third) : 0;
+            float charge = RevealRhythm.Charge(time,false);
             float lidStrain = age < 0 ? .065f * first + .13f * second + .20f * third + .10f * brace :
                 .10f * (1 - Window(age, 0, .095f));
             float compression = age < 0 ? .045f * first + .072f * second + .10f * third + .13f * brace :
@@ -114,7 +115,7 @@ namespace Horizon.Game
             float lid = .94f * Window(age, 0, .13f) + .06f * Window(age, .13f, .55f)
                 + .18f * ImmersiveMotion.Crest(age, .065f, .18f, .44f) - .06f * ImmersiveMotion.Crest(age, .33f, .45f, .71f);
             return new PracticeRewardCinematicFrame(time, age, charge, compression, tilt, lid,
-                EnergyRelease.SampleScenic(age, strength), lidStrain);
+                HasGain ? EnergyRelease.SampleScenic(age, strength) : default, lidStrain);
         }
 
         private static float Window(float time, float from, float to) => ImmersiveMotion.Smooth((time - from) / (to - from));

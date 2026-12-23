@@ -43,7 +43,7 @@ namespace Horizon.Game
             {
                 float age=time-spectacle.ImpactTime;
                 float inward=reducedMotion?0:RecordedEchoCharge(age);
-                EnergyRelease hit=reducedMotion?default:RecordedEchoRelease(age);
+                EnergyRelease hit=reducedMotion || !verifiedRelease?default:RecordedEchoRelease(age);
                 return new CinematicEnergyFrame(time,inward,Math.Max(hit.Fire*.40f,hit.Flash),hit.Wave*.54f,
                     inward*.72f,settle,age<0?-1:spectacle.ImpactTime,reducedMotion?0:ImmersiveMotion.Punch(age,.26f),hit);
             }

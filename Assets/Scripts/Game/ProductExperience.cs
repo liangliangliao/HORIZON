@@ -13,7 +13,6 @@ namespace Horizon.Game
         public bool reducedMotion;
         public bool batterySaver;
         public int drawPower, drawGlow, drawSparks, drawKick, drawVolume;
-        public bool autoOpenDraw;
     }
 
     public static class ProductExperience

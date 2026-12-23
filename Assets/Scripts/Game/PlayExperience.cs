@@ -35,7 +35,6 @@ namespace Horizon.Game
         public int presentedPages;
         public int preparedGates;
         public bool detailed;
-        public DrawTicket draw;
     }
 
     [Serializable]

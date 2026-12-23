@@ -9,66 +9,11 @@ namespace Horizon
 {
     public sealed partial class HorizonApp
     {
-        private PrizeDrawPanel prizePanel;
-
-        private void AddPrizeEntry(float x0,float y0,float x1,float y1)
-        {
-            var receipt=archive.pendingFeedback;
-            if(receipt==null || receipt.stardust<=0) return;
-            Button open=null;
-            void Refresh()
-            {
-                if(open==null) return;
-                var restored=receipt.draw==null?null:new PrizeDraw(receipt);
-                bool done=restored!=null && restored.Phase==DrawPhase.Complete;
-                open.interactable=!done;
-                open.GetComponentInChildren<Text>().text=done?"本局星辉  +"+restored.Score:
-                    restored!=null && restored.Count>0?"继续开奖  ·  "+restored.Score+" 星辉":"翻牌开奖  ·  "+(receipt.stardust*100)+" 底分";
-            }
-            open=View.Button(root,"Play prize draw","",()=>{
-                if(busy || overlay!=null || world.Cinematics.IsPlaying || archive.pendingFeedback!=receipt) return;
-                ShowPrizeDraw(receipt,false,Refresh);
-            },x0,y0,x1,y1,Palette.Gold,Palette.Ink,28);
-            Refresh();
-            if(archive.preferences.autoOpenDraw && (receipt.draw?.picks??0)==0 && !archive.ghostOpen)
-                StartCoroutine(OpenAfterMovie(receipt,open,viewGeneration));
-        }
-
-        private IEnumerator OpenAfterMovie(FeedbackRecord receipt, Button entry,int generation)
-        {
-            yield return new WaitForSecondsRealtime(.34f);
-            while(generation==viewGeneration && (busy || world.Cinematics.IsPlaying)) yield return null;
-            if(generation==viewGeneration && overlay==null && entry!=null && entry.interactable &&
-                receipt==archive.pendingFeedback && (receipt.draw?.picks??0)==0) entry.onClick.Invoke();
-        }
-
-        private void ShowPrizeDraw(FeedbackRecord receipt,bool demo,Action onClose)
-        {
-            if(prizePanel!=null) return;
-            var previous=overlay;
-            if(previous!=null) previous.gameObject.SetActive(false);
-            overlay=View.Rect(root,"Star prize round",0,0,1,1);
-            prizePanel=overlay.gameObject.AddComponent<PrizeDrawPanel>();
-            prizePanel.Open(receipt,archive.preferences,world,demo,round=>{
-                if(demo || receipt!=archive.pendingFeedback) return;
-                round.Credit(receipt,archive.wallet);
-                Save();
-            },()=>{
-                if(prizePanel==null) return;
-                prizePanel.gameObject.SetActive(false);
-                Destroy(prizePanel.gameObject);
-                prizePanel=null;
-                overlay=previous;
-                if(previous!=null) previous.gameObject.SetActive(true);
-                onClose?.Invoke();
-            });
-        }
-
         private void DrawSettings()
         {
             var p=archive.preferences;
-            SettingsPanel("开奖演出",p.reducedMotion?"减弱动效已开启，保留数字和翻牌结果":
-                p.batterySaver?"省电画质会限制光效和粒子数量":"总强度控制视觉效果，音量单独调节");
+            SettingsPanel("开奖演出",p.reducedMotion?"减弱动效已开启，保留行动结果":
+                p.batterySaver?"省电画质会限制光效和粒子数量":"点下方主题预览，演示结果不入账");
             void Adjust(int row,string label,int bias,Action<int> set,int high=60)
             {
                 float y=.714f-row*.088f;
@@ -92,19 +37,67 @@ namespace Horizon
             Adjust(2,"粒子与飞星",p.drawSparks,n=>p.drawSparks=n);
             Adjust(3,"镜头冲击",p.drawKick,n=>p.drawKick=n);
             Adjust(4,p.sound?"开奖音量":"开奖音量（静音）",p.drawVolume,n=>p.drawVolume=n,0);
-            View.Button(overlay,"Auto prize","回执自动开奖   "+(p.autoOpenDraw?"开启":"关闭"),()=>{
-                p.autoOpenDraw=!p.autoOpenDraw; Save(); DrawSettings();
-            },.075f,.267f,.925f,.332f,Palette.Panel,p.autoOpenDraw?Palette.Mint:Palette.Text,27);
+            string[] ids={"jog","study","tidy"};
+            string[] names={"跑步","学习","整理"};
+            for(int i=0;i<3;i++)
+            {
+                string id=ids[i]; float x=.075f+i*.29f;
+                View.Button(overlay,"Today "+id,names[i]+" · 即时",()=>PreviewTheme(id,false),
+                    x,.268f,x+.269f,.331f,Palette.Panel,Palette.Mint,23);
+                View.Button(overlay,"Echo "+id,names[i]+" · 回声",()=>PreviewTheme(id,true),
+                    x,.193f,x+.269f,.256f,Palette.Panel,Palette.Gold,23);
+            }
             View.Button(overlay,"Reset prize","恢复强度",()=>{
                 p.drawPower=p.drawGlow=p.drawSparks=p.drawKick=p.drawVolume=0;
                 ApplyPreferences(); Save(); DrawSettings();
-            },.075f,.175f,.457f,.245f,Palette.Panel,Palette.Text,27);
-            View.Button(overlay,"Preview prize","试玩开奖",()=>ShowPrizeDraw(new FeedbackRecord {
-                kind=FeedbackKind.Deadline,runNumber=2,day=12,stardust=3
-            },true,null),.48f,.175f,.925f,.245f,Palette.Gold,Palette.Ink,29);
+            },.075f,.074f,.456f,.157f,Palette.Panel,Palette.Text,27);
             View.Button(overlay,"Back draw settings","返回设置",RenderSettings,
-                .075f,.067f,.925f,.144f,Palette.Mint,Palette.Ink,30);
+                .485f,.074f,.925f,.157f,Palette.Mint,Palette.Ink,30);
             View.RefreshText(overlay);
+        }
+
+        private bool themePreview;
+
+        // Detached example. Do not choose a card, consume a saved take or claim a reward.
+        private void PreviewTheme(string id,bool echo)
+        {
+            if(themePreview || busy || world.Cinematics.IsPlaying) return;
+            var card=PracticeReward.ForAction(CardCatalog.FindById(id),1,12);
+            var take=new PracticeTake {cardId=id,day=1,difficulty=2,routes="AB",pairedReveal=true,settleOnDueDay=true};
+            const int budget=4320;
+            PracticeReward.Allocate(take,budget,card.Now,card.Later,out var now,out var later);
+            themePreview=true;
+            SetPaused(false);
+            if(echo)
+            {
+                var example=new DomainEvent {id="settings-"+id,title="回声预览",day=1+card.Delay,
+                    kind=DomainEventKind.TimeEcho,tier=RewardTier.Major,detail="演示结果不会入账",
+                    receipt=new RewardReceipt {action=card.Name,sourceDay=1,sourceCardId=id,resourcesRecorded=true,resources=later}};
+                PlayMasterSpectacleCore(example,EndThemePreview,true);
+                overlay.Find("Master title").GetComponent<Text>().text="演出预览 · 不入账";
+                return;
+            }
+            BeginActionScene(PracticeFilms.For(id),"预览 · "+card.Name,EndThemePreview);
+            practiceBack.gameObject.SetActive(false);
+            var record=new ActionRecord {nodeId="settings-"+id,cardId=id,practice=take,practiceBudget=budget,actualNow=now};
+            StartCoroutine(PreviewAction(practicePage,new PracticeRewardCinematic(record)));
+        }
+
+        private IEnumerator PreviewAction(RectTransform owner,PracticeRewardCinematic film)
+        {
+            yield return PlayPracticeRewardCinematic(owner,film);
+            if(themePreview && practicePage==owner) EndThemePreview();
+        }
+
+        private void EndThemePreview()
+        {
+            if(!themePreview) return;
+            themePreview=false;
+            busy=false;
+            practicePage=null;
+            CloseMasterPage();
+            SetPaused(true);
+            DrawSettings();
         }
     }
 }

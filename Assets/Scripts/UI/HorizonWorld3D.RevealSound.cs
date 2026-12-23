@@ -17,6 +17,9 @@ namespace Horizon.UI
                 revealBolts[i]=ShortCueTone("Case bolt "+(i+1),332+163*i,.126f);
             for(int i=0;i<revealContacts.Length;i++)
                 revealContacts[i]=ShortCueTone("Receipt contact "+(i+1),523.25f*Mathf.Pow(2,i*2/12f),.27f);
+            actionRise=LoadRevealRecording("RevealToday");
+            returnRise=LoadRevealRecording("RevealReturn");
+            themeStrike=LoadRevealRecording("RevealStrike");
             revealImpact=BuildRevealImpact(false);
             echoImpact=BuildRevealImpact(true);
         }
@@ -61,7 +64,7 @@ namespace Horizon.UI
             if(CrossedRevealCue(previous,time,.94f))
             {
                 SetPracticeAudioTime(.94f);
-                PlayTensionCharge(PracticeRewardCinematic.HoldTime-.94f);
+                ThemeRise(false);
             }
             for(int i=0;i<revealBolts.Length;i++)
             {
@@ -72,6 +75,7 @@ namespace Horizon.UI
                 MasterHaptics.Cue(13+3*i,33+12*i,preferences);
             }
 
+            FollowThrough(previous,time,false);
             bool hold=time>=PracticeRewardCinematic.HoldTime && time<PracticeRewardCinematic.ReleaseTime;
             if(hold!=caseSilent)
             {
@@ -82,7 +86,8 @@ namespace Horizon.UI
             if(CrossedRevealCue(previous,time,PracticeRewardCinematic.ReleaseTime))
             {
                 SetPracticeAudioTime(PracticeRewardCinematic.ReleaseTime);
-                PlayRevealStrike(false,film.Difficulty==3?.94f:film.Difficulty==1?.66f:.80f);
+                if(!film.HasGain) CueSound(revealBolts[0],.38f);
+                else PlayRevealStrike(false,film.Difficulty==3?.94f:film.Difficulty==1?.66f:.80f);
             }
             for(int axis=0;axis<revealContacts.Length;axis++)
             {
@@ -91,7 +96,7 @@ namespace Horizon.UI
                 if(!CrossedRevealCue(previous,time,at)) continue;
                 SetPracticeAudioTime(at);
                 CueSound(revealContacts[film.GainSlot(axis)],.41f);
-                if(film.GainSlot(axis)==0) CueSound(PrizeClip(PrizeSound.Double),.39f);
+                if(film.GainSlot(axis)==0) CueSound(revealBolts[2],.29f);
                 MasterHaptics.Cue(13,36,preferences);
             }
         }
@@ -110,7 +115,8 @@ namespace Horizon.UI
         {
             if(preferences.reducedMotion) return;
             PrepareRevealSounds();
-            CueSound(echo?echoImpact:revealImpact,strength);
+            CueSound(themeStrike,.96f*strength);
+            CueSound(echo?echoImpact:revealImpact,themeStrike!=null?.44f*strength:strength);
             PlayRevealShimmer(.51f*strength);
             MasterHaptics.Cue(38,Mathf.RoundToInt(145*strength),preferences);
         }

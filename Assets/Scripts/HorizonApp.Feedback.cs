@@ -117,7 +117,6 @@ namespace Horizon
                 }
                 ReceiptPulse(root, new Vector2(0.5f, 0.665f), accent);
             }
-            AddPrizeEntry(.196f,.579f,.804f,.647f);
             View.RefreshText(root);
             // Build the page first, then lend the entire surface to the movie.
             PresentLocalMasterFeedback();

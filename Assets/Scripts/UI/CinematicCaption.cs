@@ -27,6 +27,7 @@ namespace Horizon.UI
         private CinematicDirector director;
         private CinematicTextChoreography choreography;
         private RewardPlan plan;
+        private RevealTheme sourceTheme;
         private Color accent;
         private readonly List<Transform> parkedPage=new List<Transform>();
         private RectTransform pageParking;
@@ -124,6 +125,7 @@ namespace Horizon.UI
             IsolatePage();
             plan=value; choreography=new CinematicTextChoreography(value);
             revealSeed=CinematicEnergy.VisualSeed(value.Event.id);
+            sourceTheme=plan.RecordedEcho?RevealTheme.FromReceipt(plan.Event.receipt):default;
             echoDebit=plan.RecordedEcho?plan.Outcome.EchoCosts:"";
             echoGainCount=plan.RecordedEcho?plan.Outcome.Changes.Count(change=>change.Amount>0):0;
             bool tallReceipt=echoGainCount>2;
@@ -215,7 +217,7 @@ namespace Horizon.UI
                 // the fullscreen layer alive after the release has already faded.
                 float charge = age < 0 ? RecordedEchoStory.ReaderAt(pose).Charge : 0;
                 releaseField.Sample(age < 0 ? pose - RecordedEchoStory.ImpactAt : age,charge,
-                    CinematicEnergy.RecordedEchoRelease(age),revealSeed,director.EchoRevealOrigin,true,VisualPreferences.ReducedMotion);
+                    echoGainCount>0?CinematicEnergy.RecordedEchoRelease(age):default,revealSeed,director.EchoRevealOrigin,true,VisualPreferences.ReducedMotion);
             }
             else releaseField.Clear();
             float second=plan.Cues.First(c=>!c.NodeHit && c.Phase==CinematicPhase.SecondReveal).Time;
@@ -239,13 +241,10 @@ namespace Horizon.UI
                 switch(beat)
                 {
                     case RecordedEchoBeat.Origin: Phase.text="来自过去的行动"; break;
-                    case RecordedEchoBeat.Prepare: Phase.text="拾起行动印记"; break;
+                    case RecordedEchoBeat.Prepare:
                     case RecordedEchoBeat.Develop:
-                        Phase.text=frame.Time<RecordedEchoStory.GuideAt(1)?"导轨 · 第一处接触":
-                            frame.Time<RecordedEchoStory.GuideAt(2)?"导轨 · 第二处接触":"导轨 · 第三处接触";
-                        break;
-                    case RecordedEchoBeat.Dock: Phase.text="蓄力收束 · 即将释放"; break;
-                    case RecordedEchoBeat.Release: Phase.text="回声释放"; break;
+                    case RecordedEchoBeat.Dock:
+                    case RecordedEchoBeat.Release: Phase.text=sourceTheme.Caption(frame.Time,true); break;
                     case RecordedEchoBeat.Prize: Phase.text="成果逐项揭晓"; break;
                     default: Phase.text="已经入账"; break;
                 }
@@ -284,7 +283,7 @@ namespace Horizon.UI
             float receipt=1-frame.ReceiptVeil;
             if(Explanation!=null) Explanation.text=receipt>.001f?CinematicOutcome.Readable(plan.Event.detail):"";
             bool showDebit=plan.RecordedEcho && outcome.Visible && echoDebit.Length>0 &&
-                (VisualPreferences.ReducedMotion || frame.Time>=RecordedEchoStory.SettleFor(echoGainCount));
+                (VisualPreferences.ReducedMotion || echoGainCount==0 || frame.Time>=RecordedEchoStory.SettleFor(echoGainCount));
             if(Resources!=null) Resources.text=plan.RecordedEcho?(showDebit?"本次付出  "+echoDebit:""):
                 receipt>.001f?plan.ResourceCopy:"";
             if(Multiplier!=null)

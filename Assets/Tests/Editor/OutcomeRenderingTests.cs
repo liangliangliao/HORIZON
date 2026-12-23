@@ -187,6 +187,8 @@ namespace Horizon.Tests
             Assert.That(action.actualLater.ticks.Any(value=>value>0));
             CollectionAssert.AreEqual(action.actualLater.ticks,source.receipt.resources.ticks);
             Assert.AreEqual(1,source.receipt.sourceDay);
+            Assert.AreEqual(action.cardId,source.receipt.sourceCardId);
+            Assert.AreEqual(RevealMotif.Workshop,RevealTheme.FromReceipt(source.receipt).Motif);
             Assert.AreEqual(action.echoDay,source.day);
             string receipt=JsonUtility.ToJson(source.receipt);
             var world=(HorizonWorld3D)typeof(HorizonApp).GetField("world",Private).GetValue(app);
@@ -228,6 +230,7 @@ namespace Horizon.Tests
                     var caption=root.GetComponentInChildren<CinematicCaption>();
                     var seal=world.GetComponentsInChildren<Transform>().Single(t=>t.name.StartsWith("Recorded action:"));
                     var seat=world.GetComponentsInChildren<Transform>().Single(t=>t.name=="Stable echo receipt anchor");
+                    Assert.IsNotNull(seat.parent.Find("Return of Workshop"));
                     var actor=world.GetComponentsInChildren<HorizonActor>().Single(t=>t.name=="Cinematic player");
                     var gains=plan.Outcome.Changes.Where(change=>change.Amount>0).Select(change=>change.Copy()).ToArray();
                     var final=string.Join("\n",gains);

@@ -38,7 +38,7 @@ namespace Horizon.Game
         public bool predictionRecorded, predictionResolved;
         public ResourceDelta predicted = new ResourceDelta(), actual = new ResourceDelta();
         public ResourceDelta resources = new ResourceDelta();
-        public string action, triggerId;
+        public string action, triggerId, sourceCardId;
         public int sourceDay, destinationDay, orbitBits, orbitIndex = -1, horizonLevel;
         public string futureMeaning;
         public List<RewardEvidence> causes = new List<RewardEvidence>();
@@ -70,6 +70,7 @@ namespace Horizon.Game
             }
             CausalNode action = node.type == CausalNodeKind.Action ? node : causes.LastOrDefault(n => n.type == CausalNodeKind.Action);
             receipt.action = action?.label ?? node.label; receipt.sourceDay = action?.day ?? node.day;
+            if (!node.originHidden) receipt.sourceCardId = action?.cardId;
             if (node.originHidden) { receipt.sourceDay = 0; receipt.action = "暂未显现的来路"; }
             return receipt;
         }
@@ -180,7 +181,9 @@ namespace Horizon.Game
 
         internal static bool HasRecordedEcho(DomainEvent source, IEnumerable<MaterialReward> objects) =>
             source.kind == DomainEventKind.TimeEcho && source.receipt?.sourceDay > 0 && source.receipt.sourceDay < source.day &&
-            !string.IsNullOrWhiteSpace(source.receipt.action) && objects.Any(item => item.Class == RewardObjectClass.Resource && item.Amount > 0);
+            !string.IsNullOrWhiteSpace(source.receipt.action) &&
+            (objects.Any(item => item.Class == RewardObjectClass.Resource && item.Amount > 0) ||
+             source.receipt.resourcesRecorded && !string.IsNullOrEmpty(source.receipt.sourceCardId));
 
         private static RewardPlan Direct(DomainEvent source, IReadOnlyList<DomainEvent> orbitSources)
         {
@@ -231,7 +234,7 @@ namespace Horizon.Game
                 cues.Add(new CinematicCue(RecordedEchoStory.ImpactAt, CinematicPhase.Impact, "回声抵达"));
                 cues.Add(new CinematicCue(RecordedEchoStory.RevealAt, CinematicPhase.Multiplication, "本次实际变化"));
                 cues.Add(new CinematicCue(settle, CinematicPhase.SecondReveal, origin));
-                cues.Add(new CinematicCue(settle+.04f, CinematicPhase.Jackpot, origin));
+                if(results>0) cues.Add(new CinematicCue(settle+.04f, CinematicPhase.Jackpot, origin));
                 cues.Add(new CinematicCue(settle+.15f, CinematicPhase.Settlement, e.detail));
                 cues.Add(new CinematicCue(duration, CinematicPhase.ReturnToGame));
             }

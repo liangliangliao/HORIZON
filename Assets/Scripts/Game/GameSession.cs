@@ -787,6 +787,7 @@ namespace Horizon.Game
             if (card == null) throw new ArgumentException("Card not in today's hand.", "cardId");
             if (!CanPlay(card)) throw new InvalidOperationException("Insufficient resources.");
 
+            if(take!=null) card=PracticeReward.ForAction(card,Day,Deadline,take);
             ResourceDelta before = Values();
             ResourceDelta immediate = ImmediateEffect(card), later = card.Later;
             int budget = take == null ? 0 : PracticeReward.Draw(WorldSeed,RunNumber,take);
@@ -1092,6 +1093,7 @@ namespace Horizon.Game
                 {
                     replay.BeginPractice(choice,recorded.practice.difficulty);
                     replay.Practice.settleOnDueDay = recorded.practice.settleOnDueDay;
+                    replay.Practice.pairedReveal = recorded.practice.pairedReveal;
                     foreach (char route in recorded.practice.routes) replay.PickPracticeRoute(route == 'B');
                     replay.FinishPractice();
                 }

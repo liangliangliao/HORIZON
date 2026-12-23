@@ -336,6 +336,24 @@ jobs:
             encoded=$(tools/media/ffprobe -v error -select_streams v:0 -count_frames -show_entries stream=nb_read_frames -of csv=p=0 "$take/orbit.mp4")
             test "$encoded" = "$(cat "$take/complete.txt")"
           done
+      - name: Encode six theme previews from the in-game settings
+        run: |
+          set -eu
+          mkdir -p "$RUNNER_TEMP/theme-preview"
+          for theme in jog study tidy; do
+            for phase in today echo; do
+              take="artifacts/theme-preview/$theme-$phase"
+              test -s "$take/cues.pcm"
+              tools/media/ffmpeg -hide_banner -loglevel error -y -framerate 12 -i "$take/frame-%05d.jpg" -f s16le -ar 22050 -ac 1 -i "$take/cues.pcm" -c:v libx264 -crf 18 -pix_fmt yuv420p -af apad -c:a aac -shortest -movflags +faststart "$RUNNER_TEMP/theme-preview/$theme-$phase.mp4"
+            done
+          done
+      - name: Upload paired action and echo previews
+        uses: actions/upload-artifact@v4
+        with:
+          name: HORIZON-Theme-Previews
+          path: ${{ runner.temp }}/theme-preview/*.mp4
+          if-no-files-found: error
+          retention-days: 14
       - name: Upload HORIZON Energy Cinematic V3 case evidence
         uses: actions/upload-artifact@v4
         with:

@@ -18,164 +18,106 @@ namespace Horizon.Game
         }
     }
 
-    public enum PrizeFace { Small, Medium, Large, Double, Triple, Cascade, Stop }
-    public enum DrawPhase { Select, Decide, Complete }
+    public enum RevealMotif { Finish, Pages, Room, Bloom, Workshop, Route, Connection, Savings,
+        Rest, Screen, Stage, Table, Writing, Trace }
 
-    public readonly struct PrizeStep
+    // Persist the identity, never a scene reference or an outcome-dependent choice of motif.
+    public readonly struct RevealTheme
     {
-        public readonly PrizeFace Face;
-        public readonly int Before, After, Slot;
-        public bool Multiplier => Face == PrizeFace.Double || Face == PrizeFace.Triple;
-        public string Label => Face == PrizeFace.Stop ? "停牌" : Multiplier ? (Face == PrizeFace.Double ? "×2" : "×3") :
-            "+" + (After - Before);
-        public PrizeStep(int slot, PrizeFace face, int before)
+        public readonly RevealMotif Motif;
+        public readonly PracticeProp Prop;
+        public readonly string CardId, First, Second, Third, Today, Later;
+
+        private RevealTheme(string id, PracticeProp prop, RevealMotif motif,
+            string first, string second, string third, string today, string later)
         {
-            Slot = slot; Face = face; Before = before;
-            switch (face)
+            CardId=id; Prop=prop; Motif=motif;
+            First=first; Second=second; Third=third; Today=today; Later=later;
+        }
+
+        public static RevealTheme FromReceipt(RewardReceipt receipt) =>
+            receipt==null || receipt.sourceDay<=0 ? For(null) : For(receipt.sourceCardId,receipt.action);
+
+        public static RevealTheme For(string id, string legacyName=null)
+        {
+            PracticeScript film=null;
+            foreach(string key in PracticeFilms.Ids)
             {
-                case PrizeFace.Small: After = before + 100; break;
-                case PrizeFace.Medium: After = before + 250; break;
-                case PrizeFace.Large: After = before + 500; break;
-                case PrizeFace.Double: After = before * 2; break;
-                case PrizeFace.Triple: After = before * 3; break;
-                case PrizeFace.Cascade: After = before + 150 + 300 + 600; break;
-                default: After = before; break;
+                if(key!=id && (!string.IsNullOrEmpty(id) || string.IsNullOrEmpty(legacyName) ||
+                    CardCatalog.FindById(key)?.Name!=legacyName)) continue;
+                film=PracticeFilms.For(key);
+                break;
             }
+            if(film==null) return new RevealTheme("",PracticeProp.Note,RevealMotif.Trace,
+                "拾起印记","沿着来路","最后一段","留下印记","印记重现");
+            RevealTheme Create(RevealMotif motif,string a,string b,string c,string today,string echo) =>
+                new RevealTheme(film.Id,film.Prop,motif,a,b,c,today,echo);
+            switch(film.Id)
+            {
+                case "jog": return Create(RevealMotif.Finish,"踏上跑道","脚步加快","只差一步","冲过终点","脚印连成新路线");
+                case "tidy": return Create(RevealMotif.Room,"清出地板","物品归架","拉开窗帘","晨光入室","窗边腾出了空间");
+                case "garden": return Create(RevealMotif.Bloom,"破土","抽枝","花苞轻颤","迎光绽放","花开满枝");
+                case "scroll": case "play": case "episode":
+                    return Create(RevealMotif.Screen,"点亮屏幕","画面交叠","最后一帧","画面定格","屏幕再次亮起");
+            }
+            switch(film.Set)
+            {
+                case PracticeSet.Library: return Create(RevealMotif.Pages,"翻到这一页","找到线索","还差一笔","线索贯通","旧知连成答案");
+                case PracticeSet.Street: return Create(RevealMotif.Route,"认出路标","经过路口","前方转弯","路线展开","旧路延伸");
+                case PracticeSet.Cafe: return Create(RevealMotif.Connection,"发出讯息","等待回应","即将接通","两端相连","那次对话的回音");
+                case PracticeSet.Workshop: return Create(RevealMotif.Workshop,"零件归位","齿轮啮合","最后一转","作品启动","飞轮重新转动");
+                case PracticeSet.Bedroom: return Create(RevealMotif.Rest,"慢下来","深呼吸","天色渐亮","迎来清晨","又见晨光");
+                case PracticeSet.Shop: return Create(RevealMotif.Savings,"收拢零钱","一笔一笔","最后一笔","账目结清","旧账揭晓");
+                case PracticeSet.Stage: return Create(RevealMotif.Stage,"灯光渐暗","聚光交汇","最后一拍","全场点亮","余音再起");
+                case PracticeSet.Kitchen: return Create(RevealMotif.Table,"摆好餐具","热气升起","即将入席","举杯","餐桌又暖了");
+                default: return Create(RevealMotif.Writing,"展开手稿","逐行写下","最后一行","落笔成篇","手稿再次展开");
+            }
+        }
+
+        public string Caption(float time,bool echo)
+        {
+            if(time>=RevealRhythm.Impact(echo)) return "揭晓 · "+(echo?Later:Today);
+            if(time>=RevealRhythm.Hold(echo)) return "即将开启";
+            if(time>=RevealRhythm.At(2,echo)) return Third;
+            if(time>=RevealRhythm.At(1,echo)) return Second;
+            return First;
         }
     }
 
-    // Persist choices, never an editable subtotal or a second resource payout.
-    // 3 bits per pick, least significant first. Zero is the end marker.
-    [Serializable]
-    public sealed class DrawTicket
+    // Three action beats and three quicker returns. No score, seed or tier is read here.
+    public static class RevealRhythm
     {
-        public int picks;
-        public bool continued, banked;
-    }
-
-    public sealed class PrizeDraw
-    {
-        public const int Slots = 7;
-        public readonly int Limit, Initial;
-        public int Count { get; private set; }
-        public int Score { get; private set; }
-        public DrawPhase Phase { get; private set; }
-        public PrizeStep Last => history[Math.Max(0, Count - 1)];
-        public PrizeStep Step(int i) => history[i];
-        private readonly PrizeFace[] deck = new PrizeFace[Slots];
-        private readonly PrizeStep[] history = new PrizeStep[Slots];
-        private readonly DrawTicket ticket;
-        private int mask;
-        public bool Opened(int slot) => (mask & (1 << slot)) != 0;
-        public int NextSlot
+        public const int Count=6;
+        public static float Impact(bool echo) => echo?RecordedEchoStory.ImpactAt:PracticeRewardCinematic.ReleaseTime;
+        public static float Hold(bool echo) => echo?RecordedEchoStory.HoldAt:PracticeRewardCinematic.HoldTime;
+        public static float At(int index,bool echo)
         {
-            get
+            if(index<3) return echo?RecordedEchoStory.GuideAt(index):PracticeRewardCinematic.LatchTime(index);
+            float start=At(2,echo);
+            return start+(Hold(echo)-start)*(index==3?.47f:index==4?.76f:.92f);
+        }
+        public static float Peak(float time,bool echo)
+        {
+            if(time>=Hold(echo)) return 0;
+            float pulse=0;
+            for(int i=0;i<Count;i++)
             {
-                for (int i = 0; i < Slots; i++) if (!Opened(i)) return i;
-                return -1;
+                float at=At(i,echo);
+                float span=(i+1<Count?At(i+1,echo):Hold(echo))-at;
+                float rise=i<3?.52f:i==3?.18f:.09f;
+                pulse=Math.Max(pulse,(.32f+.136f*i)*ImmersiveMotion.Crest(time,at-rise,at,
+                    at+Math.Min(.56f,span*.87f)));
             }
+            return pulse;
         }
-
-        public PrizeDraw(FeedbackRecord receipt)
+        public static float Charge(float time,bool echo)
         {
-            Limit = receipt.kind == FeedbackKind.Choice ? 3 : receipt.kind == FeedbackKind.Echoes ? 4 : 5;
-            Initial = Score = Math.Min(100, Math.Max(1, receipt.stardust)) * 100;
-            uint state = unchecked(0x934a731du ^ (uint)receipt.runNumber * 747796405u ^
-                (uint)receipt.day * 2891336453u ^ (uint)receipt.kind * 277803737u);
-            for (int i = 0; i < Slots; i++) deck[i] = (PrizeFace)i;
-            for (int i = Slots - 1; i > 0; i--)
-            {
-                state = unchecked(state * 1664525u + 1013904223u);
-                int j = (int)(((ulong)state * (uint)(i + 1)) >> 32);
-                PrizeFace tmp = deck[j]; deck[j] = deck[i]; deck[i] = tmp;
-            }
-            if (receipt.draw == null) receipt.draw = new DrawTicket();
-            ticket = receipt.draw;
-            int code = ticket.picks;
-            bool resume = ticket.continued, bank = ticket.banked;
-            ticket.picks = 0; ticket.banked = ticket.continued = false;
-            for (int i = 0; i < Limit && code > 0; i++, code >>= 3)
-            {
-                if (!Pick((code & 7) - 1)) break;
-                if (Phase == DrawPhase.Decide && resume) Continue();
-            }
-            if (bank) Bank();
-        }
-
-        public bool Pick(int slot)
-        {
-            if (Phase != DrawPhase.Select || slot < 0 || slot >= Slots || Opened(slot)) return false;
-            var step = new PrizeStep(slot, deck[slot], Score);
-            mask |= 1 << slot;
-            ticket.picks |= (slot + 1) << (3 * Count);
-            history[Count++] = step;
-            Score = step.After;
-            if (Count == Limit) Bank();
-            else if (step.Face == PrizeFace.Stop) Phase = DrawPhase.Decide;
-            return true;
-        }
-
-        public bool Continue()
-        {
-            // Exactly one stop face exists. Only the live phase can consume it.
-            // The persisted flag is a replay input, possibly already set by another reader.
-            if (Phase != DrawPhase.Decide) return false;
-            ticket.continued = true; Phase = DrawPhase.Select;
-            return true;
-        }
-
-        public void Bank() { ticket.banked = true; Phase = DrawPhase.Complete; }
-
-        public void FastFinish()
-        {
-            // At most one pick and one decision per remaining position.
-            for (int i = Count; i < Limit && Phase != DrawPhase.Complete; i++)
-            {
-                if (Phase == DrawPhase.Decide && !Continue()) break;
-                if (!Pick(NextSlot)) break;
-            }
-            if (Phase != DrawPhase.Complete) Bank();
-        }
-
-        public bool Credit(FeedbackRecord receipt, RewardWallet wallet)
-        {
-            if (Phase != DrawPhase.Complete || receipt.stardust <= 0 || ticket != receipt.draw) return false;
-            string key = "shine:" + receipt.runNumber + ":" + receipt.day + ":" + (int)receipt.kind;
-            wallet.Repair();
-            if (wallet.claimed.Contains(key)) return false;
-            wallet.claimed.Add(key);
-            wallet.shine = (int)Math.Min(int.MaxValue, (long)Math.Max(0, wallet.shine) + Score);
-            wallet.bestShine = Math.Max(wallet.bestShine, Score);
-            return true;
-        }
-    }
-
-    // The same contact grid drives the readout, particle endpoints and sound.
-    public readonly struct DrawTiming
-    {
-        public readonly float Impact, Landing, End;
-        public readonly int Hits;
-        public readonly PrizeStep Step;
-        public DrawTiming(PrizeStep step)
-        {
-            Step = step;
-            Hits = step.Face == PrizeFace.Cascade ? 3 : step.Face == PrizeFace.Stop ? 0 : 1;
-            Impact = step.Multiplier || Hits == 3 ? 1.34f : .99f;
-            Landing = Impact + .58f;
-            End = Hits == 0 ? Impact + .62f : Contact(Hits - 1, Landing) + .52f;
-        }
-        private static float Contact(int index, float landing) => landing + index * .32f;
-        public float Contact(int index) => Contact(index, Landing);
-        public int Counter(float time)
-        {
-            int total = Step.Before;
-            for (int i = 0; i < Hits; i++)
-            {
-                float p = Math.Max(0, Math.Min(1, (time - Contact(i)) / .24f));
-                int amount = Hits == 3 ? 150 << i : Step.After - Step.Before;
-                total += (int)Math.Round(amount * (1 - (1 - p) * (1 - p)));
-            }
-            return total;
+            if(time>=Impact(echo)) return 0;
+            float pose=Math.Min(time,Hold(echo));
+            float progress=ImmersiveMotion.Smooth((pose-.44f)/(Hold(echo)-.44f));
+            float final=ImmersiveMotion.Smooth((pose-At(3,echo))/(Hold(echo)-At(3,echo)));
+            float floor=.016f+.43f*progress+.40f*final;
+            return Math.Min(1,floor+.53f*Peak(pose,echo));
         }
     }
 }

@@ -25,10 +25,17 @@ namespace Horizon
         private bool TryMasterSpectacle(Action resume)
         {
             MasterRunState state = CurrentMaster; if (state == null) return false;
-            // Preserve the product's feedback density: ordinary receipts stay
-            // on their compact result page.  "Every animation is full-screen"
-            // applies whenever a spectacle is authored; it must not convert
-            // every minor bookkeeping event into another confirmation movie.
+            // Present a due action before rendering its receipt or grouped total.
+            // Ordinary bookkeeping remains compact. Replays and already acknowledged
+            // echoes never enqueue a duplicate.
+            DomainEvent due=state.events.FirstOrDefault(x=>!x.acknowledged &&
+                x.kind==DomainEventKind.TimeEcho && x.day==archive.pendingFeedback?.day &&
+                archive.pendingFeedback.kind==FeedbackKind.Echoes && RewardDirector.Direct(x).RecordedEcho);
+            if(due!=null)
+            {
+                PlayMasterSpectacleCore(due,()=>{ if(!TryMasterSpectacle(resume)) resume(); },true);
+                return true;
+            }
             DomainEvent e = state.events.FirstOrDefault(x => !x.acknowledged && x.tier >= RewardTier.Epic);
             if (e == null) return false;
             DomainEvent action=RewardPlayback.Prerequisite(state.events,e);
@@ -40,7 +47,8 @@ namespace Horizon
         {
             bool finished = false;
             Action finish = () => { if (finished) return; finished = true; e.acknowledged = true; busy = false;
-                PersistMasterAction(); CloseMasterPage(); resume(); };
+                if(!themePreview) { PersistMasterAction(); CloseMasterPage(); }
+                resume(); };
             MasterPage("Master reward spectacle", "H O R I Z O N", finish);
             overlay.Find("Master shade").GetComponent<Image>().color = new Color(.009f,.023f,.04f,.025f);
             overlay.Find("Master back").gameObject.SetActive(false);

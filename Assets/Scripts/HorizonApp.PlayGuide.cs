@@ -90,7 +90,7 @@ namespace Horizon
                 var panel = View.Panel(overlay, "Planned echo " + echo.nodeId, Palette.Panel, 0.075f, y, 0.925f, y + 0.105f, 20).rectTransform;
                 View.Label(panel, "Echo route", "D" + echo.sourceDay + "「" + echo.cardName + "」 → D" + echo.dueDay, 29, Palette.Mint,
                     TextAnchor.MiddleLeft, 0.04f, 0.46f, 0.96f, 0.95f);
-                View.Label(panel, "Echo visibility", echo.depth == 1 && echo.delta != null ? "待结算  " + PracticeReward.Label(echo.delta) : Vision.Clue(echo, i, session.Day), 24, Palette.Muted,
+                View.Label(panel, "Echo visibility", echo.depth == 1 && echo.delta != null ? "待结算  " + PracticeReward.Label(echo.delta,true) : Vision.Clue(echo, i, session.Day), 24, Palette.Muted,
                     TextAnchor.MiddleLeft, 0.04f, 0.025f, 0.96f, 0.48f);
             }
             if (pages > 1)

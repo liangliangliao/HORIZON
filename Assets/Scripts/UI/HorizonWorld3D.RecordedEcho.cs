@@ -62,7 +62,14 @@ namespace Horizon.UI
             LifeActionTheme theme=LifeActionStoryboard.ThemeFor(moviePlan.Event);
             echoTint=theme==LifeActionTheme.Connect?new Color(.23f,.85f,.71f):
                 theme==LifeActionTheme.Read || theme==LifeActionTheme.Practice?new Color(.42f,.61f,1):new Color(.59f,.70f,1);
+            if(returnStage!=null && returnStage.Root!=null)
+            {
+                returnStage.Root.gameObject.SetActive(false);
+                Dispose(returnStage.Root.gameObject);
+            }
+            returnStage=BuildTheme(echoTrace,RevealTheme.FromReceipt(receipt),true);
             echoFocusAt=-10;
+            PrepareRevealSounds();
             PrepareEchoSubjects();
             PrepareCinemaTension();
             tensionOpeningCharged=true;
@@ -290,7 +297,10 @@ namespace Horizon.UI
             float touch=age<0 && !still?RewardFocusPulse(pose-echoFocusAt):0;
             float charge=Mathf.Clamp01(energyFrame.Inward+.15f*touch);
             Vector3 readerContact=PoseEchoReader(story,charge,age);
-            echoChargeOrigin=readerContact;
+            float seat=Smooth(.42f,2.14f,pose);
+            Vector3 mount=Vector3.Lerp(folio,EchoArrival,seat)+new Vector3(0,.006f,-.155f);
+            FrameTheme(returnStage,mount,pose,true,still,.48f+.39f*seat);
+            echoChargeOrigin=Vector3.Lerp(readerContact,mount+Vector3.up*.251f,seat*(1-Smooth(-.38f,0,age)));
             PoseEchoSubjects(story,still);
 
             float lean=still?0:Smooth(.32f,1.28f,pose)*(1-Smooth(1.66f,2.39f,pose));
@@ -310,13 +320,17 @@ namespace Horizon.UI
             int focus=EchoFocus(pose,results);
             float resultAge=pose-RecordedEchoStory.ResultTurnAt(focus,results);
             float leave=focus+1<results?Smooth(1.92f,2.27f,resultAge):Smooth(settle-.20f,settle+.58f,pose);
-            float prize=still?0:Smooth(-.18f,.41f,resultAge)*(1-leave);
-            float impact=still?0:Smooth(0,.31f,age)*(1-Smooth(1.23f,2.18f,age));
+            float prize=still || results==0?0:Smooth(-.18f,.41f,resultAge)*(1-leave);
+            float impact=still || results==0?0:Smooth(0,.31f,age)*(1-Smooth(1.23f,2.18f,age));
             float seatBlend=Smooth(RecordedEchoStory.DevelopAt-.18f,RecordedEchoStory.GuideAt(0)+.34f,pose);
             Vector3 device=Vector3.Lerp(folio,readerContact,seatBlend);
-            Transform item=echoActiveObjects[focus];
-            Vector3 hero=echoTrace.InverseTransformPoint(item.TransformPoint(echoObjectCenters[focus]));
-            hero=Vector3.Lerp(EchoGateCenter(focus,results),hero,Smooth(RecordedEchoStory.MaterializeAfter,.48f,resultAge));
+            Vector3 hero=mount;
+            if(results>0)
+            {
+                Transform item=echoActiveObjects[focus];
+                hero=echoTrace.InverseTransformPoint(item.TransformPoint(echoObjectCenters[focus]));
+                hero=Vector3.Lerp(EchoGateCenter(focus,results),hero,Smooth(RecordedEchoStory.MaterializeAfter,.48f,resultAge));
+            }
             echoLamp.intensity=Mathf.Lerp(1.12f,.37f,Mathf.Max(charge,impact))+.56f*prize+.33f*story.Rest;
             echoWindow.intensity=Mathf.Lerp(.58f,.25f,Mathf.Max(charge,impact))+.21f*story.Rest;
             movieLight.transform.localPosition=Vector3.Lerp(Vector3.Lerp(device,EchoArrival,impact),hero,prize)+
@@ -324,7 +338,7 @@ namespace Horizon.UI
             movieLight.range=4.4f;
             movieLight.color=Color.Lerp(Color.Lerp(echoTint,EchoGold,Mathf.Max(charge,impact)),
                 new Color(1f,.87f,.71f),prize);
-            movieLight.intensity=.24f+1.93f*charge+(1.38f*release.Flash+1.46f*release.Fire)*VisualPreferences.Draw.Light+1.05f*prize;
+            movieLight.intensity=.24f+(story.Held?.59f:2.09f)*charge*VisualPreferences.Draw.Light+(1.38f*release.Flash+1.46f*release.Fire)*VisualPreferences.Draw.Light+1.05f*prize;
             if(bloom!=null) bloom.Echo=LowCostEffects?0:(.065f*release.Flash+.069f*release.Fire)*VisualPreferences.Draw.Light;
             optics.Clear();
 
@@ -338,6 +352,15 @@ namespace Horizon.UI
             look=Vector3.Lerp(look,new Vector3(-.05f,1.47f,2.27f),back);
             if(wide) look=new Vector3(-.08f,1.51f,2.26f);
             Vector3 camera=look+new Vector3(Mathf.Lerp(-.53f,.22f,forward),.87f-.22f*forward+.12f*back,-distance);
+            if(!wide)
+            {
+                float beat=RevealRhythm.Peak(pose,true)*VisualPreferences.Draw.Kick;
+                float focusOnAction=seat*(1-Smooth(-.38f,.30f,age));
+                Vector3 shift=Vector3.up*(.166f*focusOnAction);
+                look+=shift;
+                camera+=shift+new Vector3(.008f*beat*Mathf.Sin(74*pose),.006f*beat*Mathf.Cos(83*pose),.094f*beat);
+                lens-=1.38f*beat;
+            }
             if(!wide && prize>0)
             {
                 const float prizeLens=33f;
@@ -500,18 +523,20 @@ namespace Horizon.UI
         private void PlayRecordedEchoContacts(float previous,float now)
         {
             if(paused || preferences.reducedMotion) return;
+            FollowThrough(previous,now,true);
             float converge=RecordedEchoStory.ConvergenceAt(echoActiveObjects.Count);
             if(echoActiveObjects.Count>1 && CrossedRevealCue(previous,now,converge))
             {
                 SetPracticeAudioTime(converge);
-                CueSound(PrizeClip(PrizeSound.Finale),.48f);
+                CueSound(revealContacts[5],.48f);
             }
             for(int i=0;i<echoGuideNotes.Length;i++)
             {
                 float at=RecordedEchoStory.GuideAt(i);
                 if(!CrossedRevealCue(previous,now,at)) continue;
                 SetPracticeAudioTime(at);
-                CueSound(echoGuideNotes[i],.38f+i*.06f);
+                CueSound(echoGuideNotes[i],.35f+i*.13f);
+                MasterHaptics.Cue(13+3*i,33+12*i,preferences);
             }
             for(int i=0;i<echoActiveObjects.Count;i++)
             {
@@ -527,7 +552,7 @@ namespace Horizon.UI
                 SetPracticeAudioTime(at);
                 PrepareRevealSounds();
                 CueSound(revealContacts[i],.43f);
-                CueSound(PrizeClip(PrizeSound.Chime),.34f);
+                CueSound(echoSeat,.28f);
                 MasterHaptics.Cue(16,51,preferences);
             }
         }
@@ -546,7 +571,7 @@ namespace Horizon.UI
             Vector3 lightSource=age<0?echoTrace.TransformPoint(echoChargeOrigin):worldSeat;
             SampleScenicEnergy(echoScenic,lightSource,1.101f,age<0?chargeTint:EchoGold,
                 .71f*Smooth(.08f,.78f,charge),release,cinematicEnergy.Seed);
-            Vector3 viewport=WorldCamera.WorldToViewportPoint(worldSeat);
+            Vector3 viewport=WorldCamera.WorldToViewportPoint(lightSource);
             EchoRevealOrigin=new Vector2(Mathf.Clamp(viewport.x,.16f,.84f),Mathf.Clamp(viewport.y,.36f,.71f));
             echoFire.transform.localPosition=EchoArrival+new Vector3(.018f,.33f+spread*.48f,.42f);
             echoFire.transform.rotation=WorldCamera.transform.rotation*Quaternion.Euler(0,-13,-18);
@@ -565,7 +590,11 @@ namespace Horizon.UI
             {
                 movieMuted=false;
                 UpdateAudio();
-                if(!preferences.reducedMotion) PlayRevealStrike(true,.95f);
+                if(!preferences.reducedMotion)
+                {
+                    if(echoActiveObjects.Count>0) PlayRevealStrike(true,.95f);
+                    else CueSound(echoSeat,.32f);
+                }
                 return;
             }
             if(preferences.reducedMotion) return;
@@ -573,7 +602,7 @@ namespace Horizon.UI
             {
                 case CinematicPhase.Charge:
                     CueSound(echoPaper,.46f);
-                    PlayTensionCharge(RecordedEchoStory.HoldAt-RecordedEchoStory.PrepareAt);
+                    ThemeRise(true);
                     break;
                 case CinematicPhase.HeroMoment: CueSound(echoSeat,.47f); break;
                 case CinematicPhase.HitStop: movieMuted=true; audioSource.Stop(); UpdateAudio(); break;

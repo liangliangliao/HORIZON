@@ -52,7 +52,7 @@ namespace Horizon
             trail.gameObject.SetActive(false);
             for (int i = 0; i < session.Hand.Length; i++)
             {
-                CardSpec card = session.Hand[i]; bool available = session.CanPlay(card), canImagine = session.CanPrepareImagination(card);
+                CardSpec card = PracticeReward.ForAction(session.Hand[i],session.Day,session.Deadline,session.Practice); bool available = session.CanPlay(card), canImagine = session.CanPrepareImagination(card);
                 float x = 0.055f + i * 0.302f, y = i == 1 ? 0.082f : 0.074f;
                 Color accent = card.Kind == CardKind.Temptation ? Palette.Coral : card.Kind == CardKind.Recovery ? Palette.Gold : Palette.Mint;
                 RectTransform rect = View.Rect(root, card.Id, x, y, x + 0.283f, y + 0.267f);

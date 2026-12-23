@@ -19,32 +19,8 @@ namespace Horizon
 
         private void OpenPractice(HorizonCardDrag drag, CardSpec card)
         {
-            busy=true;
-            skipPracticeReveal=false;
             var film=PracticeFilms.For(card.Id);
-            practicePage=MasterPage("Practice film",card.Name,LeavePractice);
-            practicePage.Find("Master shade").GetComponent<Image>().color=Color.clear;
-            practicePage.Find("Master back").gameObject.SetActive(false);
-            practiceBack=practicePage.Find("Back master").GetComponent<Button>();
-            practiceBack.transform.SetAsLastSibling();
-            world.BeginPracticeSet(film);
-            practiceSubtitle=View.Fill(practicePage,"Subtitle background",new Color(.014f,.03f,.05f,.95f),0,0,1,.33f);
-            practiceCosts=null;
-            practiceHeading=View.Label(practicePage,"Scene heading","选择挑战",24,Palette.Mint,TextAnchor.MiddleLeft,.07f,.272f,.94f,.318f);
-            practiceCaption=View.Label(practicePage,"Action caption",film.Goal,37,Palette.Text,TextAnchor.MiddleLeft,.07f,.184f,.94f,.27f);
-            practicePlaque=View.Panel(practicePage,"Prize readout",new Color(.042f,.031f,.075f,.95f),.16f,.785f,.84f,.878f,24).rectTransform;
-            View.Fill(practicePlaque,"Engraved lower edge",Palette.Gold,.12f,.035f,.88f,.061f);
-            practicePlaque.gameObject.SetActive(false);
-            int counterSize=PracticeRewardCinematic.Supports(film.Set)?78:65;
-            practiceMeter=View.Label(practicePage,"Reward counter","",counterSize,Palette.Gold,TextAnchor.MiddleCenter,.18f,.796f,.82f,.869f);
-            CinematicTypography.Upgrade(practiceMeter,true);
-            CinematicTypography.Emboss(practiceMeter);
-            CinematicTypography.Present(practiceMeter,Palette.Gold,.60f,.13f,.8f,true);
-            practiceNext=View.Button(practicePage,"Next shot","下一镜",()=>practiceCut=true,.71f,.032f,.94f,.099f,Palette.Panel,Palette.Text,24);
-            practiceNext.gameObject.SetActive(false);
-            practiceSkip=View.Button(practicePage,"Skip practice reward","跳过开奖",()=>skipPracticeReveal=true,
-                .06f,.032f,.36f,.099f,Palette.Panel,Palette.Text,24);
-            practiceSkip.gameObject.SetActive(false);
+            BeginActionScene(film,card.Name,LeavePractice);
             var draft=session.Practice;
             if(draft!=null && draft.cardId==card.Id && draft.day==session.Day && draft.Valid)
             {
@@ -68,6 +44,35 @@ namespace Horizon
                     StartCoroutine(RunPractice(practicePage,drag,card,film));
                 },x,.058f,x+.285f,.153f,Palette.Panel,Palette.Mint,28);
             }
+        }
+
+        private void BeginActionScene(PracticeScript film,string title,System.Action leave)
+        {
+            busy=true;
+            skipPracticeReveal=false;
+            practicePage=MasterPage("Practice film",title,leave);
+            practicePage.Find("Master shade").GetComponent<Image>().color=Color.clear;
+            practicePage.Find("Master back").gameObject.SetActive(false);
+            practiceBack=practicePage.Find("Back master").GetComponent<Button>();
+            practiceBack.transform.SetAsLastSibling();
+            world.BeginPracticeSet(film);
+            practiceSubtitle=View.Fill(practicePage,"Subtitle background",new Color(.014f,.03f,.05f,.95f),0,0,1,.33f);
+            practiceCosts=null;
+            practiceHeading=View.Label(practicePage,"Scene heading","选择挑战",24,Palette.Mint,TextAnchor.MiddleLeft,.07f,.272f,.94f,.318f);
+            practiceCaption=View.Label(practicePage,"Action caption",film.Goal,37,Palette.Text,TextAnchor.MiddleLeft,.07f,.184f,.94f,.27f);
+            practicePlaque=View.Panel(practicePage,"Prize readout",new Color(.042f,.031f,.075f,.95f),.16f,.785f,.84f,.878f,24).rectTransform;
+            View.Fill(practicePlaque,"Engraved lower edge",Palette.Gold,.12f,.035f,.88f,.061f);
+            practicePlaque.gameObject.SetActive(false);
+            int counterSize=78;
+            practiceMeter=View.Label(practicePage,"Reward counter","",counterSize,Palette.Gold,TextAnchor.MiddleCenter,.18f,.796f,.82f,.869f);
+            CinematicTypography.Upgrade(practiceMeter,true);
+            CinematicTypography.Emboss(practiceMeter);
+            CinematicTypography.Present(practiceMeter,Palette.Gold,.60f,.13f,.8f,true);
+            practiceNext=View.Button(practicePage,"Next shot","下一镜",()=>practiceCut=true,.71f,.032f,.94f,.099f,Palette.Panel,Palette.Text,24);
+            practiceNext.gameObject.SetActive(false);
+            practiceSkip=View.Button(practicePage,"Skip practice reward","跳过开奖",()=>skipPracticeReveal=true,
+                .06f,.032f,.36f,.099f,Palette.Panel,Palette.Text,24);
+            practiceSkip.gameObject.SetActive(false);
         }
 
         private void NewPracticeOptions()
@@ -149,40 +154,14 @@ namespace Horizon
             }
             if(owner!=practicePage || owner==null) yield break;
             int finalBeat=take.difficulty-1;
-            float finishSeconds=PracticeRewardCinematic.Supports(film.Set)?2.0f:3.4f;
+            float finishSeconds=2.0f;
             yield return FilmBeat(owner,PracticeShot.Success,finishSeconds,"完成 · "+card.Name,film.Success,film.Move(finalBeat,take.routes[finalBeat]=='B'),finalBeat);
             if(owner!=practicePage || owner==null) yield break;
             // The action has reached its outcome. Persist the receipt before showing any reveal.
             practiceBack.gameObject.SetActive(false);
             ActionRecord action=CommitPracticeCard(card);
-            int[] ticks=PracticeReward.Ticks(action.actualNow);
-            int first=System.Array.FindIndex(ticks,v=>v>0);
-            if(first>=0 && PracticeRewardCinematic.Supports(film.Set))
-            {
-                yield return PlayPracticeRewardCinematic(owner,new PracticeRewardCinematic(action));
-                if(owner!=practicePage || owner==null) yield break;
-            }
-            else if(first>=0)
-            {
-                world.PreparePracticePayout(ticks, action.nodeId, take.difficulty);
-                world.SetPracticePrize(first,false);
-                practiceSkip.gameObject.SetActive(true);
-                yield return FilmBeat(owner,PracticeShot.Charge,2.85f,"今日所得 · 蓄光","从匣口的微光开始，刻印逐枚汇拢。",film.MoveA,finalBeat);
-                if(owner!=practicePage || owner==null) yield break;
-                if(!skipPracticeReveal)
-                    yield return FilmBeat(owner,PracticeShot.Open,1.48f,"今日所得 · 开匣","今天到账的变化将依次落位。",film.MoveA,finalBeat);
-                if(owner!=practicePage || owner==null) yield break;
-                practicePlaque.gameObject.SetActive(!skipPracticeReveal);
-                for(int n=0;n<6 && !skipPracticeReveal;n++)
-                {
-                    int axis=(first+n)%6;
-                    if(ticks[axis]==0) continue;
-                    world.SetPracticePrize(axis,ticks[axis]<0);
-                    yield return FilmBeat(owner,PracticeShot.Receive,2.5f,"今日已入账",
-                        RewardAction(axis,ticks[axis]>0),film.MoveA,finalBeat,axis,ticks[axis]);
-                    if(owner!=practicePage || owner==null) yield break;
-                }
-            }
+            yield return PlayPracticeRewardCinematic(owner,new PracticeRewardCinematic(action));
+            if(owner!=practicePage || owner==null) yield break;
             practiceSkip.gameObject.SetActive(false);
             practicePlaque.gameObject.SetActive(false);
             if(practiceCosts!=null)
@@ -214,8 +193,8 @@ namespace Horizon
             practiceMeter.color=Palette.Gold;
             practiceCosts=View.Label(owner,"Practice cost","",29,Palette.Coral,TextAnchor.MiddleCenter,.07f,.104f,.93f,.153f);
             practiceCaption.text="";
-            practiceHeading.text="行动完成 · 回执待开";
-            practiceSkip.GetComponentInChildren<Text>().text="查看回执";
+            practiceHeading.text=film.Theme.First;
+            practiceSkip.GetComponentInChildren<Text>().text=themePreview?"结束预览":"查看回执";
             practiceSkip.gameObject.SetActive(true);
             Button focus=RewardChargeButton(owner);
             world.BeginPracticeRewardCinematic(film);
@@ -229,13 +208,14 @@ namespace Horizon
                     focus.gameObject.SetActive(!reduced && time>=.72f && time<PracticeRewardCinematic.HoldTime);
                     world.SamplePracticeRewardCinematic(film,frame);
                     float pose=Mathf.Min(time,PracticeRewardCinematic.HoldTime);
-                    float charge=frame.Charge*ImmersiveMotion.Smooth((pose-.89f)/(PracticeRewardCinematic.HoldTime-.89f));
+                    float charge=frame.Charge;
                     float effectAge=frame.Age<0?pose-PracticeRewardCinematic.ReleaseTime:frame.Age;
                     reveal.Sample(effectAge,charge,frame.Release,film.Seed,world.CaseRevealOrigin,false,reduced);
                     float resultAge=time-PracticeRewardCinematic.GainTime;
                     float receiptLight=reduced?1:ImmersiveMotion.Smooth((resultAge+.02f)/.19f);
                     practiceSubtitle.color=new Color(.014f,.03f,.05f,Mathf.Lerp(.38f,.79f,receiptLight));
                     string gains=film.Changes(time,true,reduced), cost=film.Changes(time,false,reduced);
+                    if(!film.HasGain && resultAge>=0) gains="今日暂无新增";
                     practiceMeter.text=gains;
                     backing.color=new Color(.028f,.016f,.040f,gains.Length==0?0:.73f*receiptLight);
                     float emphasis=ImmersiveMotion.Punch(resultAge,.34f);
@@ -243,7 +223,7 @@ namespace Horizon
                         if(film.TicksAt(axis)>0) emphasis=Mathf.Max(emphasis,.71f*ImmersiveMotion.Punch(time-film.ContactTime(axis),.21f));
                     meter.localScale=Vector3.one*(reduced?1:1+.32f*emphasis*VisualPreferences.Draw.Kick);
                     practiceCosts.text=cost.Length>0?"本次付出　"+cost:"";
-                    practiceHeading.text=PracticeRewardStage(time,reduced);
+                    practiceHeading.text=PracticeRewardStage(film,time,reduced);
                     CinematicTypography.Sweep(practiceMeter,reduced?-1:time-PracticeRewardCinematic.GainTime);
                     if(time>=PracticeRewardCinematic.Duration) break;
                     time=Mathf.Min(PracticeRewardCinematic.Duration,time+
@@ -258,25 +238,11 @@ namespace Horizon
                 world.SamplePracticeRewardCinematic(film,film.Sample(PracticeRewardCinematic.Duration,archive.preferences.reducedMotion),playCues:false);
         }
 
-        private static string PracticeRewardStage(float time,bool reduced)
+        private static string PracticeRewardStage(PracticeRewardCinematic film,float time,bool reduced)
         {
             if(reduced || time>=PracticeRewardCinematic.CostTime) return "今日已入账";
-            if(time>=PracticeRewardCinematic.PrizeTime) return "成果特写";
-            if(time>=PracticeRewardCinematic.ReleaseTime) return "锁扣脱开 · 开匣";
-            if(time>=PracticeRewardCinematic.HoldTime) return "即将开启";
-            if(time>=PracticeRewardCinematic.LatchTime(2)) return "第三道锁扣 · 汇集";
-            if(time>=PracticeRewardCinematic.LatchTime(1)) return "第二道锁扣 · 增强";
-            if(time>=PracticeRewardCinematic.LatchTime(0)) return "第一道锁扣 · 接通";
-            return "行动完成 · 回执待开";
-        }
-
-        private static string RewardAction(int axis,bool gain)
-        {
-            string[] up={"鞋落到脚边，人物重新直起身。","花从匣中升起，肩膀慢慢放松。","书页展开，手指重新找到要读的那一行。",
-                "一枚金币落入手边的储备格。","一只杯子递向桌边，为另一个人留了位置。","双手对齐模型的接点，再一次稳稳装好。"};
-            string[] down={"鞋落回地面，人物停下来歇脚。","花枝低垂，人物停下来缓一口气。","视线离开书页，需要重新找回注意力。",
-                "金币从手边滑入支出格，这次花费留下记录。","杯子被移远，这次相处留下了一点距离。","模型倾斜，人物收手查看仍待练习的动作。"};
-            return (gain?up:down)[axis];
+            if(time>=PracticeRewardCinematic.PrizeTime) return film.HasGain?"成果特写":"今日结算";
+            return film.Theme.Caption(time,false);
         }
     }
 }

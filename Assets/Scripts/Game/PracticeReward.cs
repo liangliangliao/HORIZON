@@ -11,6 +11,7 @@ namespace Horizon.Game
         public int day, difficulty;
         // Absent in older saved performances, which retain their original allocation on replay.
         public bool settleOnDueDay;
+        public bool pairedReveal;
         public string routes = "";
 
         public bool Complete => difficulty >= 1 && difficulty <= 3 && routes != null && routes.Length == difficulty;
@@ -47,6 +48,20 @@ namespace Horizon.Game
                     (values[i] > 0 ? " +" : " ") + Format(values[i])));
             return parts.Count == 0 ? "状态保持不变" : string.Join("　", parts.ToArray());
         }
+        // Split existing weights only for new performances. Old records, projected
+        // non-practice runs and runs with no day left keep their original schedule.
+        public static CardSpec ForAction(CardSpec card,int day,int deadline,PracticeTake draft=null)
+        {
+            if(draft!=null && draft.cardId==card.Id && !draft.pairedReveal) return card;
+            if(card.Id=="tidy" && day<deadline)
+                return new CardSpec(card.Id,card.Name,card.Kind,new ResourceDelta(2,1),
+                    new ResourceDelta(insight:1),1,"明天 · 空出来的书桌","腾出地方，更容易专注");
+            if(card.Id=="study")
+                return new CardSpec(card.Id,card.Name,card.Kind,new ResourceDelta(-2,0,1),
+                    new ResourceDelta(0,0,1,0,0,1),2,card.FutureHint,card.EchoName);
+            return card;
+        }
+
         public static ResourceDelta DeferredWeights(PracticeTake take, CardSpec card, int deadline)
         {
             if (card.Delay == 0) return null;
@@ -72,7 +87,7 @@ namespace Horizon.Game
         {
             if (action.echoDay <= 0) return "当日结清";
             if (action.echoDay > deadline) return "第 " + action.echoDay + " 天超出本局，后续不计入本局余额";
-            return "待结算 · 第 " + action.echoDay + " 天\n" + Label(action.later);
+            return "待结算 · 第 " + action.echoDay + " 天\n" + Label(action.later,true);
         }
 
         public static int Ceiling(int difficulty) => difficulty == 1 ? 2200 : difficulty == 2 ? 4800 : MaxBudget;
@@ -144,7 +159,7 @@ namespace Horizon.Game
         public void BeginPractice(CardSpec card, int difficulty)
         {
             if (!CanPlay(card) || difficulty < 1 || difficulty > 3) throw new InvalidOperationException("Practice unavailable.");
-            Practice = new PracticeTake { day=Day, cardId=card.Id, difficulty=difficulty, settleOnDueDay=true };
+            Practice = new PracticeTake { day=Day, cardId=card.Id, difficulty=difficulty, settleOnDueDay=true, pairedReveal=true };
         }
         public void PickPracticeRoute(bool second)
         {
@@ -161,6 +176,7 @@ namespace Horizon.Game
         public ResourceDelta PreviewPractice(CardSpec card)
         {
             if (Practice == null || Practice.cardId != card.Id || Practice.day != Day) throw new InvalidOperationException("Wrong practice.");
+            card=PracticeReward.ForAction(card,Day,Deadline,Practice);
             PracticeReward.Allocate(Practice, PracticeBudget, ImmediateEffect(card), PracticeReward.DeferredWeights(Practice,card,Deadline), out var now, out _);
             int[] current = PracticeReward.Ticks(Values()), delta = PracticeReward.Ticks(now);
             for (int i=0;i<6;i++) delta[i] = Math.Min(ResourceCap*PracticeReward.Unit,Math.Max(0,current[i]+delta[i])) - current[i];

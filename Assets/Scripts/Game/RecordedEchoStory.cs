@@ -69,7 +69,7 @@ namespace Horizon.Game
                 charge+=(.062f+.025f*i)*Ease(contact,contact+.54f,pose)+(.105f+.185f*i)*
                     Ease(contact-.05f,contact+.17f,pose)*(1-Ease(contact+.37f,contact+.71f,pose));
             }
-            return (load,charge);
+            return (load,Math.Min(1,.64f*charge+.54f*RevealRhythm.Charge(pose,true)));
         }
 
         public static float ResultTurnAt(int slot,int count) => PrizeAt+ResultSpacing*Math.Min(slot,Math.Max(0,count-1));

@@ -137,7 +137,9 @@ namespace Horizon.Tests
                     var core=(Renderer)typeof(HorizonWorld3D).GetField("caseCore",fields).GetValue(world);
                     var wave=(Renderer)typeof(HorizonWorld3D).GetField("caseWave",fields).GetValue(world);
                     var fire=(Renderer[])typeof(HorizonWorld3D).GetField("caseFire",fields).GetValue(world);
-                    var body=chamber.Find("Enamel case");
+                    Assert.IsFalse(chamber.Find("Enamel case").GetComponent<Renderer>().enabled);
+                    var body=world.GetComponentsInChildren<Transform>().Single(x=>x.name=="Action • Connection");
+                    Assert.IsTrue(body.GetComponentsInChildren<Renderer>().Any(r=>r.enabled));
                     var prizes=(Transform[])typeof(HorizonWorld3D).GetField("prizePieces",Private).GetValue(world);
                     Assert.AreEqual(new Rect(0,0,1,1),world.WorldCamera.rect);
 
@@ -162,7 +164,7 @@ namespace Horizon.Tests
                             if(Time.frameCount==lastFrame) { yield return null; continue; }
                             lastFrame=Time.frameCount;
                             if(film.GetComponentsInChildren<Button>().Any(b=>b.name=="Finish practice")) break;
-                            if(release<0 && heading.text.Contains("开匣")) release=frame;
+                            if(release<0 && heading.text.Contains("揭晓 · ")) release=frame;
                             if(reveal<0 && counter.text.Length>0) reveal=frame;
                             if(counter.text.Length>0) finalGain=counter.text;
                             string cost=film.Find("Practice cost").GetComponent<Text>().text;
@@ -172,7 +174,7 @@ namespace Horizon.Tests
                             if(flames>0) flameFrames++;
                             if(release>=0 && screenField.gameObject.activeInHierarchy) fieldAfterOpen++;
                             sawWave|=wave.gameObject.activeInHierarchy;
-                            Vector3 bodyPosition=world.WorldCamera.WorldToViewportPoint(body.position);
+                            Vector3 bodyPosition=world.WorldCamera.WorldToViewportPoint(body.TransformPoint(Vector3.up*.29f));
                             bool visiblePrize=prizes.Any(item=>item!=null && item.gameObject.activeInHierarchy);
                             if(!reduced && release>=0 && screenField.gameObject.activeInHierarchy)
                             {
@@ -324,7 +326,7 @@ namespace Horizon.Tests
                     if(difficulty!=null && frame>18) difficulty.onClick.Invoke();
                     if(fork!=null && ++waiting>=20) { Assert.IsFalse(life.HasChosen); fork.onClick.Invoke(); selected=true; }
                     if(heading.StartsWith("完成")) achieved=true;
-                    if(heading.Contains("蓄光"))
+                    if(heading==RevealTheme.For("walk").First)
                     {
                         Assert.That(selected && achieved);
                         Assert.That(life.HasChosen, "The actual result must be durable before the reveal.");
@@ -350,8 +352,11 @@ namespace Horizon.Tests
                 var last=life.Actions.Last();
                 Assert.AreEqual("B",last.practice.routes);
                 var landings=world.GetComponentsInChildren<Transform>().Where(x=>x.name.EndsWith(" landing") && x.parent.name=="Reward case at finished work").ToArray();
-                Assert.AreEqual(last.actualNow.ticks.Count(v=>v!=0),landings.Length);
-                Assert.That(landings.All(x=>x.Find("Column of light").gameObject.activeInHierarchy));
+                Assert.AreEqual(last.actualNow.ticks.Count(v=>v>0),landings.Length);
+                Assert.NotNull(world.GetComponentsInChildren<Transform>().Single(x=>x.name=="Action • Route"));
+                Assert.That(landings.All(x=>x.Find("Column of light")!=null && x.gameObject.activeInHierarchy));
+                Assert.IsTrue(landings.All(x=>!x.Find("Column of light").gameObject.activeSelf),
+                    "Contact lights must clear after each gain has landed.");
                 Assert.AreEqual(landings.Length,landings.Select(x=>x.localPosition).Distinct().Count());
                 Assert.AreEqual(life.AxisTicks(0),GameSession.Restore(archive.active).AxisTicks(0));
                 Assert.Greater(life.AxisTicks(0),balance);

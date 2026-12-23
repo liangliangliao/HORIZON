@@ -25,11 +25,8 @@ namespace Horizon.UI
         {
             int[] receipt = new int[6];
             for (int axis = 0; axis < receipt.Length; axis++) receipt[axis] = film.TicksAt(axis);
-            PreparePracticePayout(receipt, film.EventId, film.Difficulty, gainsOnly: true);
-            caseHeroAxis=System.Array.FindIndex(receipt,value=>value>0);
-            for (int axis = 0; axis < receipt.Length; axis++)
-                if (receipt[axis] > 0) EnsurePracticePrize(axis);
 
+            caseHeroAxis=System.Array.FindIndex(receipt,value=>value>0);
             caseRest = new Vector3(.12f, .873f, -.05f);
             chamber.localPosition = caseRest;
             caseHandle=Group("Manual release lever",chamber);
@@ -44,6 +41,18 @@ namespace Horizon.UI
                 Box(bolt,"Blue face inset",new Vector3(0,.073f,-.027f),new Vector3(.060f,.075f,.009f),prizeEnamel);
                 caseLocks[i]=bolt;
             }
+            // Keep the articulated mount for result sockets. Its old case skin is
+            // replaced before the actual gains are attached.
+            foreach(Renderer skinPart in chamber.GetComponentsInChildren<Renderer>(true)) skinPart.enabled=false;
+            todayStage=BuildTheme(actionTable,film.Theme,false);
+            if(script.Set==PracticeSet.Street || script.Set==PracticeSet.Track)
+            {
+                Box(actionTable,"Trackside marker",new Vector3(.12f,.42f,0),new Vector3(.13f,.84f,.13f),teal);
+                Box(actionTable,"Marker surface",new Vector3(.12f,.82f,0),new Vector3(1.29f,.086f,.73f),dark);
+            }
+            PreparePracticePayout(receipt,film.EventId,film.Difficulty,gainsOnly:true);
+            for(int axis=0;axis<receipt.Length;axis++)
+                if(receipt[axis]>0) EnsurePracticePrize(axis);
             rays.gameObject.SetActive(false);
             sparkRenderer.gameObject.SetActive(false);
             practiceFire.gameObject.SetActive(false);
@@ -107,6 +116,7 @@ namespace Horizon.UI
                 (1-Smooth(1.97f,2.92f,prizeAge));
             float dim=Smooth(.75f,PracticeRewardCinematic.HoldTime-.26f,pose);
             DimPracticeScenery(reduced?.12f:.06f+.46f*dim+.32f*detail);
+            FrameTheme(todayStage,caseRest,pose,false,reduced,1);
             chamber.gameObject.SetActive(true);
             heroProp.gameObject.SetActive(false);
             obstacle.gameObject.SetActive(false);
@@ -129,7 +139,7 @@ namespace Horizon.UI
 
             float lean = reduced ? 0 : Smooth(.29f, 1.24f, pose) * (1 - Smooth(0,.11f,frame.Age));
             float grip=reduced?0:Smooth(.66f,1.18f,pose)*(1-Smooth(0,.09f,frame.Age));
-            float recoil = reduced ? 0 : Smooth(.021f,.15f,frame.Age) * (1 - Smooth(.24f,.61f,frame.Age));
+            float recoil = reduced || !film.HasGain ? 0 : Smooth(.021f,.15f,frame.Age) * (1 - Smooth(.24f,.61f,frame.Age));
             float approach = reduced ? 0 : Smooth(.66f, 1.47f, frame.Age);
             caseHandle.localRotation=Quaternion.Euler(0,0,-32*Smooth(1.13f,1.31f,pose)*(1-Smooth(0,.12f,frame.Age))
                 -28*frame.LidStrain);
@@ -140,7 +150,7 @@ namespace Horizon.UI
             if (reduced) practiceActor.Play(HorizonBodyAction.Wait, .55f);
             else if (!released || frame.Age<.095f)
                 practiceActor.Play(HorizonBodyAction.Reach,lean*.57f,.80f,handle,grip);
-            else if (frame.Age < .64f) practiceActor.Play(HorizonBodyAction.Stumble, recoil);
+            else if (film.HasGain && frame.Age < .64f) practiceActor.Play(HorizonBodyAction.Stumble, recoil);
             else practiceActor.Play(HorizonBodyAction.Reach, Smooth(.73f, 1.96f, frame.Age), .65f);
             if (partner.gameObject.activeSelf)
             {
@@ -155,14 +165,18 @@ namespace Horizon.UI
                 Smooth(PracticeRewardCinematic.LatchTime(1),PracticeRewardCinematic.HoldTime-.12f,pose);
             float pull = reduced ? 0 : .84f*Smooth(.04f,.31f,frame.Age)+.16f*Smooth(.59f,1.26f,frame.Age);
             float kick = reduced ? 0 : VisualPreferences.Draw.Kick * Smooth(0,.065f,frame.Age)*(1-Smooth(.072f,.28f,frame.Age));
-            float lens = 45 - 7 * push * (1 - pull) + 2.8f*kick;
+            float beat=reduced?0:RevealRhythm.Peak(pose,false)*VisualPreferences.Draw.Kick;
+            float lens = 45 - 7 * push * (1 - pull) + 2.8f*kick - 1.4f*beat;
             float aspect = Mathf.Max(.27f, WorldCamera.aspect);
             float distance = Mathf.Max(2.85f, 1.63f / aspect) + .32f * pull - .36f * push * (1 - pull)
                 - .10f*kick-.22f*touch;
             float side = Mathf.Lerp(-1.26f,-.58f,push) + .96f * pull;
             if (reduced) side = .22f;
             Vector3 look = center + new Vector3(-.15f-.105f*push+.23f*pull,-.12f+.12f*pull+.04f*kick,.06f);
-            Vector3 camera=look+new Vector3(side,.94f-.58f*push+.47f*pull,-distance);
+            look.x+=.212f*push*(1-pull);
+            Vector3 camera=look+new Vector3(side+.008f*beat*Mathf.Sin(72*pose),
+                .94f-.43f*push+.47f*pull+.007f*beat*Mathf.Cos(89*pose),-distance+.084f*beat);
+            if(!film.HasGain) { camera.z-=.12f*kick; lens-=2.8f*kick; }
             for(int axis=0;axis<prizePieces.Length;axis++)
             {
                 if(prizePieces[axis]==null) continue;
@@ -182,11 +196,11 @@ namespace Horizon.UI
             WorldCamera.transform.position=camera;
             WorldCamera.transform.LookAt(look);
 
-            Vector3 seam=actionTable.InverseTransformPoint(chamber.TransformPoint(new Vector3(0,.31f,-.10f)));
+            Vector3 seam=todayStage.Root.localPosition+new Vector3(0,.31f,-.10f);
             CaseRevealOrigin=WorldCamera.WorldToViewportPoint(actionTable.TransformPoint(seam));
             SamplePracticeCaseLight(film,frame,pose,seam,charge,detail,reduced,low);
 
-            SamplePracticeRevealSounds(film,frame.Time,playCues && !reduced && film.HasGain);
+            SamplePracticeRevealSounds(film,frame.Time,playCues && !reduced);
         }
 
         private void SamplePracticeGain(int axis, float age, bool reduced)
@@ -228,7 +242,7 @@ namespace Horizon.UI
                     new Vector3(-.18f,.34f,-.28f),detail);
             caseLight.transform.localPosition=key;
             caseLight.color = Color.Lerp(light, new Color(1, .89f, .71f), release.Flash);
-            caseLight.intensity=reduced?.32f:.10f+charge*(held?.76f:1.60f)+
+            caseLight.intensity=reduced?.32f:.10f+charge*(held?.56f:1.85f)*VisualPreferences.Draw.Light+
                 frame.LidStrain*1.6f+sparkAtLatch*.68f+release.Flash*4.0f+release.Fire*2.32f+
                 1.45f*detail+.48f*contact;
             if (!reduced) caseLight.intensity = Mathf.Max(.1f, caseLight.intensity +
@@ -315,6 +329,7 @@ namespace Horizon.UI
             caseSilent=false;
             UpdateAudio();
             caseLight = null;
+            todayStage=null;
             caseScenic = null;
             caseVisualStarted = false;
         }
