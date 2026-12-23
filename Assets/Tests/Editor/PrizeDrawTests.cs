@@ -6,6 +6,8 @@ namespace Horizon.Tests
 {
     public sealed class PrizeDrawTests
     {
+        [TestCase("dinner",RevealMotif.Toast)]
+        [TestCase("smalljob",RevealMotif.Dispatch)]
         [TestCase("jog",RevealMotif.Finish)]
         [TestCase("study",RevealMotif.Pages)]
         [TestCase("tidy",RevealMotif.Room)]
@@ -58,6 +60,37 @@ namespace Horizon.Tests
             Assert.AreEqual(0,RevealRhythm.Peak(held,echo));
             Assert.AreEqual(RevealRhythm.Charge(held,echo),RevealRhythm.Charge(hit-.01f,echo));
             Assert.AreEqual(0,RevealRhythm.Charge(hit,echo));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void FirstAnswerAndReceiptUseDifferentCues(bool echo)
+        {
+            float hit=RevealRhythm.Impact(echo);
+            float first=echo?RecordedEchoStory.RevealAt:PracticeRewardCinematic.GainTime;
+            float second=echo?RecordedEchoStory.ResultShownAt(1,2):first+PracticeRewardCinematic.ObjectSpacing;
+            var held=new PrizeFlight(hit-.04f,echo,2,false);
+            Assert.AreEqual(0,held.Gains);
+            Assert.AreEqual(0,held.Title);
+            Assert.AreEqual(RevealRhythm.Hold(echo),held.Time);
+            var count=new PrizeFlight(hit+.18f,echo,2,false);
+            Assert.AreEqual(2,count.Gains);
+            Assert.AreEqual(1,count.Title);
+            Assert.AreEqual(0,count.ScorePulse);
+            Assert.AreEqual(0,new PrizeFlight(first,echo,2,false).Title);
+            Assert.Greater(new PrizeFlight(second+.075f,echo,2,false).ScorePulse,.98f);
+            Assert.AreEqual(0,new PrizeFlight(second+.075f,echo,0,false).ScorePulse);
+            Assert.AreEqual(0,new PrizeFlight(second+.075f,echo,2,true).ScorePulse);
+        }
+
+        [Test]
+        public void DinnerCountDoesNotTreatAnExpenseAsAnotherGain()
+        {
+            var receipt=new PracticeRewardCinematic(new ActionRecord {
+                nodeId="now",cardId="dinner",actualNow=PracticeReward.FromTicks(new[]{432,270,108,-540,540,0})});
+            Assert.AreEqual(4,receipt.GainCount);
+            Assert.IsEmpty(receipt.Changes(PracticeRewardCinematic.GainTime-.01f,true,false));
+            Assert.That(receipt.Changes(PracticeRewardCinematic.Duration,true,false),Does.Contain("关系 +0.0540"));
         }
 
         [Test]

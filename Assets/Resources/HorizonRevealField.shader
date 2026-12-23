@@ -53,8 +53,9 @@ Shader "Horizon/RevealField"
                     float hold = step(lerp(-.192,-.252,_Energy.w),age);
                     float inward = pow(saturate(.5+.5*sin(r*43 + age*29 + sin(spin*6)*1.55)), 6);
                     float filament = .82 * spokes * inward * broad * (1 - hold*.88);
-                    float gather = _Cue.y * (.040 * broad + filament + .060 * smoothstep(.55,1.27,edge) * grain);
-                    float shade = _Cue.y * (.50+.38*hold) * smoothstep(.13,.59,r);
+                    float gather = _Cue.y * (.023 * broad + filament + .085 * smoothstep(.55,1.27,edge) * grain);
+                    float shade = (.21 + _Cue.y*.58+.18*hold) * smoothstep(.096,.48,r);
+                    shade *= smoothstep(.0,.16,_Cue.y);
                     // The remaining light collapses to the subject before the strike.
                     float rimPulse = .30 * (1 - smoothstep(.003,.032,abs(r - .29 + .21*_Cue.y)));
                     float streaks = pow(saturate(.5+.5*sin(47*spin+sin(13*spin)*5)),18);
@@ -119,7 +120,10 @@ Shader "Horizon/RevealField"
                 // Let the reader show through behind the outgoing ring. Keep
                 // the edge of the expanding shock and the initial core bright.
                 float readerWindow = _Energy.w * smoothstep(.19,.40,age) * (1-smoothstep(.028,.145,r));
-                float intensity = _Origin.w*(1-.64*readerWindow);
+                // Separate a warm perimeter from the short pin of light on the
+                // action. Do not paint over the subject for the entire wave.
+                float contactWindow = smoothstep(.08,.28,age)*(1-smoothstep(.054,.187,r));
+                float intensity = min(1.16,_Origin.w)*(1-max(.64*readerWindow,.74*contactWindow));
                 return saturate(half4(min(rgb,alpha),alpha)*intensity);
             }
             ENDCG

@@ -19,13 +19,14 @@ namespace Horizon.UI
         private float practiceBloomBefore;
         private bool caseVisualStarted, caseSilent;
         private float caseCueTime, caseFocusAt;
-        private int caseHeroAxis=-1;
+        private int caseHeroAxis=-1, caseGainCount;
 
         public void BeginPracticeRewardCinematic(PracticeRewardCinematic film)
         {
             int[] receipt = new int[6];
             for (int axis = 0; axis < receipt.Length; axis++) receipt[axis] = film.TicksAt(axis);
 
+            caseGainCount=System.Array.FindAll(receipt,value=>value>0).Length;
             caseHeroAxis=System.Array.FindIndex(receipt,value=>value>0);
             caseRest = new Vector3(.12f, .873f, -.05f);
             chamber.localPosition = caseRest;
@@ -166,13 +167,13 @@ namespace Horizon.UI
             float pull = reduced ? 0 : .84f*Smooth(.04f,.31f,frame.Age)+.16f*Smooth(.59f,1.26f,frame.Age);
             float kick = reduced ? 0 : VisualPreferences.Draw.Kick * Smooth(0,.065f,frame.Age)*(1-Smooth(.072f,.28f,frame.Age));
             float beat=reduced?0:RevealRhythm.Peak(pose,false)*VisualPreferences.Draw.Kick;
-            float lens = 45 - 7 * push * (1 - pull) + 2.8f*kick - 1.4f*beat;
+            float lens = 45 - 7 * push * (1 - pull) + 2.8f*kick - 2.3f*beat;
             float aspect = Mathf.Max(.27f, WorldCamera.aspect);
             float distance = Mathf.Max(2.85f, 1.63f / aspect) + .32f * pull - .36f * push * (1 - pull)
                 - .10f*kick-.22f*touch;
             float side = Mathf.Lerp(-1.26f,-.58f,push) + .96f * pull;
             if (reduced) side = .22f;
-            Vector3 look = center + new Vector3(-.15f-.105f*push+.23f*pull,-.12f+.12f*pull+.04f*kick,.06f);
+            Vector3 look = center + new Vector3(-.15f-.105f*push+.23f*pull,-.12f-.058f*pull+.04f*kick,.06f);
             look.x+=.212f*push*(1-pull);
             Vector3 camera=look+new Vector3(side+.008f*beat*Mathf.Sin(72*pose),
                 .94f-.43f*push+.47f*pull+.007f*beat*Mathf.Cos(89*pose),-distance+.084f*beat);
@@ -181,13 +182,16 @@ namespace Horizon.UI
             {
                 if(prizePieces[axis]==null) continue;
                 float offset=reduced?0:film.GainSlot(axis)*PracticeRewardCinematic.ObjectSpacing;
-                SamplePracticeGain(axis,prizeAge-offset,reduced);
+                SamplePracticeGain(axis,prizeAge-offset,reduced,film.GainSlot(axis));
             }
             if(detail>0)
             {
                 Vector3 subject=prizePieces[caseHeroAxis].position+Vector3.up*.13f;
-                Vector3 prizeLook=subject-Vector3.up*.085f;
-                Vector3 prizeCamera=prizeLook+new Vector3(-.23f,.19f,-Mathf.Max(1.03f,.64f/aspect));
+                // Track the centre of the full group, not the left-most gain.
+                Vector3 prizeLook=subject-Vector3.up*.114f;
+                if(caseGainCount>1)
+                    prizeLook.x=chamber.position.x;
+                Vector3 prizeCamera=prizeLook+new Vector3(-.10f,.28f,-Mathf.Max(1.35f,(caseGainCount==1?.69f:1.43f)/aspect));
                 look=Vector3.Lerp(look,prizeLook,detail);
                 camera=Vector3.Lerp(camera,prizeCamera,detail);
                 lens=Mathf.Lerp(lens,36,detail);
@@ -203,7 +207,7 @@ namespace Horizon.UI
             SamplePracticeRevealSounds(film,frame.Time,playCues && !reduced);
         }
 
-        private void SamplePracticeGain(int axis, float age, bool reduced)
+        private void SamplePracticeGain(int axis, float age, bool reduced,int slot)
         {
             const float landingAge=PracticeRewardCinematic.LandingTime-PracticeRewardCinematic.PrizeTime;
             float lift=reduced?1:Smooth(0,.62f,age);
@@ -212,9 +216,12 @@ namespace Horizon.UI
             float bounce=reduced?0:.09f*ImmersiveMotion.Punch(age-landingAge,.29f);
             Transform item=prizePieces[axis];
             item.gameObject.SetActive(age>=0);
-            item.localPosition=Vector3.Lerp(new Vector3(0,.35f,-.14f),prizeLandings[axis],drift)+
-                Vector3.up*(lift*.66f*(1-drop)+bounce);
-            item.localScale=Vector3.one*(.56f+.28f*lift*(1-drop));
+            float spread=Smooth(0,.29f,age);
+            float lane=caseGainCount<2?0:Mathf.Lerp(-.54f,.54f,slot/(float)(caseGainCount-1));
+            float width=caseGainCount<=2?1:caseGainCount==3?.82f:caseGainCount==4?.66f:.52f;
+            item.localPosition=Vector3.Lerp(new Vector3(lane*spread,.35f,-.22f),prizeLandings[axis],drift)+
+                Vector3.up*(lift*.49f*(1-drop)+bounce);
+            item.localScale=Vector3.one*(width*spread*(.52f+.20f*lift*(1-drop)));
             item.localRotation=Quaternion.Euler(-13*(1-drift),Mathf.Lerp(-86,21,lift)-21*drop,9*Mathf.Sin(Mathf.PI*drift));
             prizeSockets[axis].gameObject.SetActive(age >= (reduced?0:.85f));
             prizeBeams[axis].gameObject.SetActive(!reduced && age>=landingAge && age<landingAge+.18f);
@@ -243,9 +250,9 @@ namespace Horizon.UI
                     new Vector3(-.18f,.34f,-.28f),detail);
             caseLight.transform.localPosition=key;
             caseLight.color = Color.Lerp(light, new Color(1, .89f, .71f), release.Flash);
-            float gathering=held?.19f*charge:1.31f*charge+frame.LidStrain*.85f+sparkAtLatch*.51f;
-            caseLight.intensity=reduced?.32f:.10f+1.45f*detail+.48f*contact+
-                VisualPreferences.Draw.Light*(gathering+release.Flash*4.0f+release.Fire*2.32f);
+            float gathering=held?.12f*charge:.75f*charge+frame.LidStrain*.85f+sparkAtLatch*.51f;
+            caseLight.intensity=reduced?.32f:.10f+.56f*detail+.33f*contact+
+                VisualPreferences.Draw.Light*(gathering+release.Flash*1.72f+release.Fire*.63f);
             if (bloom != null) bloom.Echo = low || reduced ? 0 : (release.Flash * .27f + release.Fire * .21f)*VisualPreferences.Draw.Light;
             Vector3 worldSeam = actionTable.TransformPoint(seam);
             SampleScenicEnergy(caseScenic, worldSeam, .012f, light,reduced?0:.74f*Smooth(.12f,.81f,charge),release,seed);
@@ -267,7 +274,7 @@ namespace Horizon.UI
                 plume.transform.rotation = view * Quaternion.Euler(0, (i - 1) * 31, (i - 1) * (18 + 14 * spread));
                 float size = Mathf.Lerp(1.26f, 2.08f, spread) * (i == 0 ? 1 : .81f);
                 plume.transform.localScale = new Vector3(size, size * 1.19f, 1);
-                float opacity = i < (low?1:film.Difficulty)?release.Fire*(i==0?1.06f:.54f):0;
+                float opacity = i < (low?1:film.Difficulty)?release.Fire*(i==0?.67f:.37f):0;
                 CaseEffect(plume, 0, new Color(2.05f, 1.41f, .93f), opacity, 63 * spread, frame.Age, seed);
             }
 

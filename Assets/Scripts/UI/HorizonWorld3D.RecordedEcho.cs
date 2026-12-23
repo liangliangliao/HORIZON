@@ -303,7 +303,7 @@ namespace Horizon.UI
             float seat=Smooth(.42f,2.14f,pose);
             Vector3 mount=Vector3.Lerp(folio,EchoArrival,seat)+new Vector3(0,.104f,-.251f);
             FrameTheme(returnStage,mount,pose,true,still,.41f+.39f*seat);
-            echoChargeOrigin=Vector3.Lerp(readerContact,mount+Vector3.up*.251f,seat*(1-Smooth(-.38f,0,age)));
+            echoChargeOrigin=Vector3.Lerp(readerContact,mount+Vector3.up*.251f,seat);
             PoseEchoSubjects(story,still);
 
             float lean=still?0:Smooth(.32f,1.28f,pose)*(1-Smooth(1.66f,2.39f,pose));
@@ -346,7 +346,7 @@ namespace Horizon.UI
             movieLight.range=4.4f;
             movieLight.color=Color.Lerp(Color.Lerp(echoTint,EchoGold,Mathf.Max(charge,impact)),
                 new Color(1f,.87f,.71f),prize);
-            movieLight.intensity=.24f+(story.Held?.18f:1.38f)*charge*VisualPreferences.Draw.Light+(1.38f*release.Flash+1.46f*release.Fire)*VisualPreferences.Draw.Light+1.05f*prize;
+            movieLight.intensity=.24f+(story.Held?.12f:.91f)*charge*VisualPreferences.Draw.Light+(.97f*release.Flash+.56f*release.Fire)*VisualPreferences.Draw.Light+1.05f*prize;
             if(bloom!=null) bloom.Echo=LowCostEffects?0:(.065f*release.Flash+.069f*release.Fire)*VisualPreferences.Draw.Light;
             optics.Clear();
 
@@ -363,10 +363,10 @@ namespace Horizon.UI
             if(!wide)
             {
                 float beat=RevealRhythm.Peak(pose,true)*VisualPreferences.Draw.Kick;
-                float focusOnAction=seat*(1-Smooth(-.38f,.30f,age));
+                float focusOnAction=seat*(1-Smooth(.01f,.43f,age));
                 Vector3 shift=new Vector3((mount.x-look.x)*focusOnAction,.286f*focusOnAction,0);
                 look+=shift;
-                camera+=shift+new Vector3(.008f*beat*Mathf.Sin(74*pose),.006f*beat*Mathf.Cos(83*pose),.094f*beat);
+                camera+=shift+new Vector3(.012f*beat*Mathf.Sin(74*pose),.009f*beat*Mathf.Cos(83*pose),.125f*beat);
                 lens-=1.38f*beat;
             }
             if(!wide && prize>0)
@@ -374,7 +374,7 @@ namespace Horizon.UI
                 const float prizeLens=33f;
                 float size=EchoGateSize(results);
                 // A distinct portrait shot follows the object from the gate to its mount.
-                float closeDistance=Mathf.Max(1.34f,size*.74f/(aspect*2*Mathf.Tan(prizeLens*Mathf.Deg2Rad*.5f)*.57f));
+                float closeDistance=Mathf.Max(1.64f,size*.89f/(aspect*2*Mathf.Tan(prizeLens*Mathf.Deg2Rad*.5f)*.57f));
                 Vector3 detailLook=hero-Vector3.up*(size*.14f);
                 Vector3 detailCamera=detailLook+new Vector3(.09f,.12f,-closeDistance);
                 camera=Vector3.Lerp(camera,detailCamera,prize);
@@ -476,7 +476,10 @@ namespace Horizon.UI
                 EchoAperture aperture=echoApertures[i];
                 aperture.Body.gameObject.SetActive(!still && presence>.008f);
                 aperture.Body.localPosition=gate+Vector3.down*(.34f*(1-rise));
-                aperture.Body.localScale=Vector3.one*size*Mathf.Lerp(.58f,1,presence);
+                // Keep the mechanism behind the object, retract its rim on contact.
+                float retract=Smooth(.14f,.66f,age);
+                aperture.Body.localPosition+=Vector3.forward*(.18f+.22f*retract);
+                aperture.Body.localScale=Vector3.one*size*Mathf.Lerp(.39f,.75f,presence)*(1-.58f*retract);
                 aperture.Body.localRotation=Quaternion.Euler(-9,-slot*8,0);
                 aperture.Shutter.localRotation=Quaternion.Euler(-103*face,14*face,slot*7);
                 aperture.Shutter.localPosition=new Vector3(0,.51f*face,-.013f+.14f*face);
@@ -532,6 +535,8 @@ namespace Horizon.UI
         {
             if(paused || preferences.reducedMotion) return;
             FollowThrough(previous,now,true);
+            if(echoActiveObjects.Count>0)
+                PlayActionContact(previous,now,true,returnStage.Motif);
             float converge=RecordedEchoStory.ConvergenceAt(echoActiveObjects.Count);
             if(echoActiveObjects.Count>1 && CrossedRevealCue(previous,now,converge))
             {
@@ -548,6 +553,7 @@ namespace Horizon.UI
             }
             for(int i=0;i<echoActiveObjects.Count;i++)
             {
+                ScoreChime(previous,now,RecordedEchoStory.ResultShownAt(i,echoActiveObjects.Count),i);
                 float openAt=RecordedEchoStory.ResultTurnAt(i,echoActiveObjects.Count)+.09f;
                 if(CrossedRevealCue(previous,now,openAt))
                 {
@@ -575,7 +581,7 @@ namespace Horizon.UI
             float spread=Smooth(0,.85f,age);
             Color chargeTint=Color.Lerp(echoTint,EchoGold,Smooth(.19f,.68f,charge));
             SampleRewardChargeBeams(echoChargeBeams,echoChargeOrigin,chargeTint,charge,time,cinematicEnergy.Seed);
-            Vector3 worldSeat=echoTrace.TransformPoint(EchoArrival);
+            Vector3 worldSeat=echoTrace.TransformPoint(Vector3.Lerp(echoChargeOrigin,EchoArrival,Smooth(.10f,1.12f,age)));
             Vector3 lightSource=age<0?echoTrace.TransformPoint(echoChargeOrigin):worldSeat;
             SampleScenicEnergy(echoScenic,lightSource,1.101f,age<0?chargeTint:EchoGold,
                 .71f*Smooth(.08f,.78f,charge),release,cinematicEnergy.Seed);

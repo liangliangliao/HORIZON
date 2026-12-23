@@ -10,6 +10,7 @@ namespace Horizon.UI
         private sealed class ThemeStage
         {
             public Transform Root;
+            public RevealMotif Motif;
             public readonly LineRenderer[] Trails=new LineRenderer[2];
             public System.Action<float,float,float,float> Pose;
         }
@@ -28,13 +29,15 @@ namespace Horizon.UI
             float clock=age<0?Mathf.Min(time,RevealRhythm.Hold(echo)):time;
             float pulse=still?0:RevealRhythm.Peak(clock,echo);
             float kick=pulse*VisualPreferences.Draw.Kick;
+            float tension=still || age>=0?0:Smooth(.2f,RevealRhythm.Hold(echo),clock)*VisualPreferences.Draw.Kick;
+            float impulse=still?0:ImmersiveMotion.Punch(age,.38f)*VisualPreferences.Draw.Kick;
             float open=still?1:Smooth(0,.36f,age);
-            float after=Smooth(.52f,1.53f,age);
+            float after=Smooth(1.12f,2.44f,age);
             var root=stage.Root;
-            root.localPosition=origin+new Vector3(.008f*kick*Mathf.Sin(clock*76),
-                .014f*kick+.006f*kick*Mathf.Sin(clock*94),.13f*after);
+            root.localPosition=origin+new Vector3((.009f*kick+.004f*tension)*Mathf.Sin(clock*76),
+                .022f*kick+.007f*kick*Mathf.Sin(clock*94)+.08f*impulse,.15f*after);
             root.localRotation=Quaternion.Euler(0,still?0:8*(1-Smooth(0,1.36f,clock)),kick*1.3f*Mathf.Sin(clock*62));
-            root.localScale=Vector3.one*scale*(1+.038f*kick-.39f*after);
+            root.localScale=Vector3.one*scale*(1+.055f*kick+.066f*impulse-.39f*after);
             stage.Pose(clock,open,pulse,age);
             FrameTrails(stage,clock,echo,still,pulse);
         }
@@ -69,7 +72,7 @@ namespace Horizon.UI
         private ThemeStage BuildTheme(Transform parent,RevealTheme theme,bool echo)
         {
             Transform root=Group((echo?"Return of ":"Action • ")+theme.Motif,parent);
-            var stage=new ThemeStage {Root=root};
+            var stage=new ThemeStage {Root=root,Motif=theme.Motif};
             EnsureCaseEffectMaterial();
             for(int i=0;i<stage.Trails.Length;i++)
             {
@@ -79,6 +82,8 @@ namespace Horizon.UI
             }
             switch(theme.Motif)
             {
+                case RevealMotif.Toast: BuildToast(stage,echo); break;
+                case RevealMotif.Dispatch: BuildParcel(stage,echo); break;
                 case RevealMotif.Finish: BuildFinish(stage,echo); break;
                 case RevealMotif.Pages: BuildStudy(stage,echo); break;
                 case RevealMotif.Room: BuildRoom(stage,echo); break;

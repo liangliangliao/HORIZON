@@ -19,7 +19,7 @@ namespace Horizon.Game
     }
 
     public enum RevealMotif { Finish, Pages, Room, Bloom, Workshop, Route, Connection, Savings,
-        Rest, Screen, Stage, Table, Writing, Trace }
+        Rest, Screen, Stage, Table, Writing, Trace, Toast, Dispatch }
 
     // Persist the identity, never a scene reference or an outcome-dependent choice of motif.
     public readonly struct RevealTheme
@@ -54,6 +54,8 @@ namespace Horizon.Game
                 new RevealTheme(film.Id,film.Prop,motif,a,b,c,today,echo);
             switch(film.Id)
             {
+                case "dinner": return Create(RevealMotif.Toast,"斟好热茶","两杯靠近","再近一点","碰杯","暖意又回来了");
+                case "smalljob": return Create(RevealMotif.Dispatch,"货物装箱","合上箱盖","封好最后一边","完成交接","签收单回来了");
                 case "jog": return Create(RevealMotif.Finish,"踏上跑道","脚步加快","只差一步","冲过终点","脚印连成新路线");
                 case "tidy": return Create(RevealMotif.Room,"清出地板","物品归架","拉开窗帘","晨光入室","窗边腾出了空间");
                 case "garden": return Create(RevealMotif.Bloom,"破土","抽枝","花苞轻颤","迎光绽放","花开满枝");
@@ -81,6 +83,42 @@ namespace Horizon.Game
             if(time>=RevealRhythm.At(2,echo)) return Third;
             if(time>=RevealRhythm.At(1,echo)) return Second;
             return First;
+        }
+    }
+
+    // The first answer is how many positive entries landed. Amounts are
+    // revealed by the existing receipt clock. Never use the count as a multiplier.
+    public readonly struct PrizeFlight
+    {
+        public readonly float Time, Age, Charge, Beat, Title, ScorePulse, HitAge;
+        public readonly int Gains;
+        public readonly bool Echo, Still;
+        public PrizeFlight(float seconds,bool echo,int gains,bool still)
+        {
+            Echo=echo;
+            Still=still;
+            float age=seconds-RevealRhythm.Impact(echo);
+            Time=age<0?Math.Min(seconds,RevealRhythm.Hold(echo)):seconds;
+            Age=Time-RevealRhythm.Impact(echo);
+            Charge=still?0:RevealRhythm.Charge(Time,echo);
+            Beat=still?0:RevealRhythm.Peak(Time,echo);
+            Gains=age>=0 || still?Math.Max(0,gains):0;
+            float first=echo?RecordedEchoStory.RevealAt:PracticeRewardCinematic.GainTime;
+            Title=still || age<0?0:ImmersiveMotion.Smooth(age/.14f)*(1-ImmersiveMotion.Smooth((seconds-first+.38f)/.33f));
+            float hit=seconds-first;
+            float power=0;
+            for(int i=0;i<Gains;i++)
+            {
+                float enter=echo?RecordedEchoStory.ResultShownAt(i,gains):first+i*PracticeRewardCinematic.ObjectSpacing;
+                float contact=echo?RecordedEchoStory.ResultContactAt(i,gains):
+                    PracticeRewardCinematic.LandingTime+i*PracticeRewardCinematic.ObjectSpacing;
+                if(seconds>=enter) hit=Math.Min(hit,seconds-enter);
+                if(seconds>=contact) hit=Math.Min(hit,seconds-contact);
+                power=Math.Max(power,Math.Max(ImmersiveMotion.Crest(seconds,enter-.042f,enter+.075f,enter+.46f),
+                    ImmersiveMotion.Crest(seconds,contact-.062f,contact+.051f,contact+.52f)));
+            }
+            HitAge=hit;
+            ScorePulse=still?0:power;
         }
     }
 

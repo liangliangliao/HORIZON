@@ -16,7 +16,7 @@ namespace Horizon
                 p.batterySaver?"省电画质会限制光效和粒子数量":"点下方主题预览，演示结果不入账");
             void Adjust(int row,string label,int bias,Action<int> set,int high=60)
             {
-                float y=.714f-row*.088f;
+                float y=.714f-row*.079f;
                 int value=DrawTuning.Percent(Mathf.Min(high,bias));
                 View.Label(overlay,label+" amount",label+"   "+value+"%",29,Palette.Text,
                     TextAnchor.MiddleLeft,.076f,y+.014f,.55f,y+.073f);
@@ -37,15 +37,16 @@ namespace Horizon
             Adjust(2,"粒子与飞星",p.drawSparks,n=>p.drawSparks=n);
             Adjust(3,"镜头冲击",p.drawKick,n=>p.drawKick=n);
             Adjust(4,p.sound?"开奖音量":"开奖音量（静音）",p.drawVolume,n=>p.drawVolume=n,0);
-            string[] ids={"jog","study","tidy"};
-            string[] names={"跑步","学习","整理"};
-            for(int i=0;i<3;i++)
+            string[] ids={"jog","study","tidy","dinner","smalljob"};
+            string[] names={"跑步","学习","整理","聚餐","帮忙"};
+            for(int i=0;i<ids.Length;i++)
             {
-                string id=ids[i]; float x=.075f+i*.29f;
-                View.Button(overlay,"Today "+id,names[i]+" · 即时",()=>PreviewTheme(id,false),
-                    x,.268f,x+.269f,.331f,Palette.Panel,Palette.Mint,23);
-                View.Button(overlay,"Echo "+id,names[i]+" · 回声",()=>PreviewTheme(id,true),
-                    x,.193f,x+.269f,.256f,Palette.Panel,Palette.Gold,23);
+                string id=ids[i]; float x=.06f+i*.178f;
+                View.Label(overlay,"Theme "+id,names[i],26,Palette.Text,TextAnchor.MiddleCenter,x,.312f,x+.166f,.377f);
+                View.Button(overlay,"Today "+id,"即时",()=>PreviewTheme(id,false),
+                    x,.251f,x+.166f,.312f,Palette.Panel,Palette.Mint,23);
+                View.Button(overlay,"Echo "+id,"回声",()=>PreviewTheme(id,true),
+                    x,.18f,x+.166f,.241f,Palette.Panel,Palette.Gold,23);
             }
             View.Button(overlay,"Reset prize","恢复强度",()=>{
                 p.drawPower=p.drawGlow=p.drawSparks=p.drawKick=p.drawVolume=0;

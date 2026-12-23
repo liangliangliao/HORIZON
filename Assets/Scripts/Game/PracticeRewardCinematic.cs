@@ -24,6 +24,7 @@ namespace Horizon.Game
         public readonly float Seed;
         public readonly int Difficulty;
         public bool HasGain { get; }
+        public int GainCount { get; }
 
         public PracticeRewardCinematic(ActionRecord action)
         {
@@ -39,6 +40,7 @@ namespace Horizon.Game
             int slot = 0;
             for (int axis = 0; axis < ticks.Length; axis++)
                 if (ticks[axis] > 0) slots[axis] = slot++;
+            GainCount = slot;
             finalGains = FormatChanges(Duration, true, true);
             finalCosts = FormatChanges(Duration, false, true);
         }

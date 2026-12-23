@@ -33,6 +33,7 @@ namespace Horizon.UI
         private RectTransform pageParking;
         private OutcomeRadianceGraphic outcomeLight;
         private CinematicRevealGraphic releaseField;
+        private PrizeFlightGraphic flight;
         private float revealSeed;
         private string echoDebit;
         private int echoGainCount;
@@ -71,6 +72,7 @@ namespace Horizon.UI
         {
             RestorePage(); plan=null; choreography=null;
             if(releaseField!=null) releaseField.Clear();
+            if(flight!=null) flight.gameObject.SetActive(false);
             if(ChargeFocus!=null) ChargeFocus.gameObject.SetActive(false);
             // Clear/Close destroys the old page at end-of-frame. Detach now,
             // otherwise a new Started in that same frame can resurrect the old
@@ -90,6 +92,7 @@ namespace Horizon.UI
                 HorizonCinemaLayout.MultiplierBottom-.08f,.985f,HorizonCinemaLayout.MultiplierTop+.08f);
             lightRect.SetSiblingIndex(1); outcomeLight=lightRect.gameObject.AddComponent<OutcomeRadianceGraphic>(); outcomeLight.raycastTarget=false;
             releaseField=CinematicRevealGraphic.Attach((RectTransform)transform,1);
+            flight=PrizeFlightGraphic.Attach((RectTransform)transform,2);
             CinematicTypography.Upgrade(Phase);
             CinematicTypography.Upgrade(Title,true);
             CinematicTypography.Upgrade(Story,true);
@@ -129,13 +132,16 @@ namespace Horizon.UI
             echoDebit=plan.RecordedEcho?plan.Outcome.EchoCosts:"";
             echoGainCount=plan.RecordedEcho?plan.Outcome.Changes.Count(change=>change.Amount>0):0;
             bool tallReceipt=echoGainCount>2;
+            flight.gameObject.SetActive(false);
+            CinematicTypography.ScoreLayout(Multiplier,plan.RecordedEcho);
             EchoLayout(Multiplier,tallReceipt?.232f:.293f,.423f);
             EchoLayout(MultiplierCaption,.418f,.452f);
             EchoLayout(Explanation,.149f,.189f);
             if(Multiplier!=null && poses.TryGetValue(Multiplier,out TextPose resultPose))
             {
-                CinematicTypography.AlignResult(Multiplier,resultPose.Alignment,plan.RecordedEcho);
-                CinematicTypography.Size(Multiplier,tallReceipt?Mathf.RoundToInt(resultPose.Size*2.8f/echoGainCount):resultPose.Size);
+                CinematicTypography.AlignResult(Multiplier,resultPose.Alignment,tallReceipt);
+                int receiptSize=echoGainCount<=1?124:echoGainCount==2?94:Mathf.RoundToInt(249f/echoGainCount);
+                CinematicTypography.Size(Multiplier,plan.RecordedEcho?receiptSize:resultPose.Size);
             }
             var lightRect=outcomeLight.rectTransform;
             lightRect.anchorMin=new Vector2(.015f,plan.RecordedEcho?(tallReceipt?.18f:.223f):HorizonCinemaLayout.MultiplierBottom-.08f);
@@ -207,10 +213,13 @@ namespace Horizon.UI
         private void ApplyFrame(CinematicTextFrame frame)
         {
             if(plan==null) return;
+            var score=default(PrizeFlight);
             if(ChargeFocus!=null) ChargeFocus.gameObject.SetActive(plan.RecordedEcho && director.IsPlaying &&
                 !VisualPreferences.ReducedMotion && frame.Time>=.72f && frame.Time<RecordedEchoStory.HoldAt);
             if(plan.RecordedEcho)
             {
+                score=new PrizeFlight(frame.Time,true,echoGainCount,VisualPreferences.ReducedMotion);
+                flight.Sample(score,sourceTheme,director.EchoRevealOrigin,revealSeed,frame.EndAlpha);
                 float age=frame.Time-RecordedEchoStory.ImpactAt;
                 float pose = Mathf.Min(frame.Time, RecordedEchoStory.HoldAt);
                 // The frozen pose is only valid before impact. A stale charge keeps
@@ -327,9 +336,9 @@ namespace Horizon.UI
                 Mathf.Clamp01(outcome.Age/.16f))*frame.EndAlpha:0;
             float revealScale=1;
             if(!VisualPreferences.ReducedMotion)
-                revealScale=plan.RecordedEcho?1+.28f*ImmersiveMotion.Punch(outcome.Age,.27f):
+                revealScale=plan.RecordedEcho?1+.075f*score.ScorePulse+.09f*ImmersiveMotion.Punch(score.HitAge,.34f):
                     1+Mathf.Exp(-Mathf.Max(0,outcome.Age)/.18f)*.16f;
-            Color resultColor=outcome.Negative?Palette.Coral:Palette.Gold;
+            Color resultColor=outcome.Negative?Palette.Coral:plan.RecordedEcho?new Color(1,.74f,.14f):Palette.Gold;
             if(plan.Outcome.WalkRecovery && outcome.HasResource && plan.Outcome.Changes[outcome.Index].Axis==0)
                 resultColor=Palette.Mint;
             revealScale=1+(revealScale-1)*VisualPreferences.Draw.Kick;

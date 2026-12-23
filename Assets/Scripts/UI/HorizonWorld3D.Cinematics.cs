@@ -263,6 +263,10 @@ namespace Horizon.UI
             // Capture the mix before the monitor mute. Editor exports run with
             // sound off, while the actual audio device still obeys preferences.sound.
             volume *= VisualPreferences.Draw.CueLevel;
+            // The ordinary UI shares a quiet 0.18 monitor bus. Give only these
+            // two full-screen sequences more headroom over the room ambience.
+            if(caseVisualStarted && caseLight!=null || moviePlan!=null && moviePlan.RecordedEcho)
+                volume*=1.85f;
             if(volume <= 0 || clip == null) return;
 #if UNITY_EDITOR
             if((moviePlan!=null || caseVisualStarted) && !paused && !movieMuted && !caseSilent && clip!=null)

@@ -199,7 +199,7 @@ namespace Horizon.Tests
             yield return new ExitPlayMode();
         }
 
-        [UnityTest, Timeout(600000)]
+        [UnityTest, Timeout(1100000)]
         public IEnumerator ThemePreviewsUseBothRealDirectorsWithoutChangingTheSave()
         {
             yield return new EnterPlayMode();
@@ -232,7 +232,7 @@ namespace Horizon.Tests
                 Time.captureFramerate=fps;
                 world.Cinematics.enabled=false;
                 world.WorldCamera.aspect=9f/16;
-                foreach(string id in new[]{"jog","study","tidy"})
+                foreach(string id in new[]{"jog","study","tidy","dinner","smalljob"})
                 foreach(bool echo in new[]{false,true})
                 {
                     var button=ButtonNamed(app,(echo?"Echo ":"Today ")+id);

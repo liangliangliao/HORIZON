@@ -20,6 +20,7 @@ namespace Horizon.UI
             actionRise=LoadRevealRecording("RevealToday");
             returnRise=LoadRevealRecording("RevealReturn");
             themeStrike=LoadRevealRecording("RevealStrike");
+            scoreChime=LoadRevealRecording("RevealChime");
             revealImpact=BuildRevealImpact(false);
             echoImpact=BuildRevealImpact(true);
         }
@@ -76,6 +77,7 @@ namespace Horizon.UI
             }
 
             FollowThrough(previous,time,false);
+            if(film.HasGain) PlayActionContact(previous,time,false,film.Theme.Motif);
             bool hold=time>=PracticeRewardCinematic.HoldTime && time<PracticeRewardCinematic.ReleaseTime;
             if(hold!=caseSilent)
             {
@@ -92,10 +94,11 @@ namespace Horizon.UI
             for(int axis=0;axis<revealContacts.Length;axis++)
             {
                 if(film.TicksAt(axis)<=0) continue;
+                if(film.GainSlot(axis)==0) ScoreChime(previous,time,PracticeRewardCinematic.GainTime,0);
                 float at=film.ContactTime(axis);
                 if(!CrossedRevealCue(previous,time,at)) continue;
                 SetPracticeAudioTime(at);
-                CueSound(revealContacts[film.GainSlot(axis)],.41f);
+                CueSound(revealContacts[film.GainSlot(axis)],.56f);
                 if(film.GainSlot(axis)==0) CueSound(revealBolts[2],.29f);
                 MasterHaptics.Cue(13,36,preferences);
             }

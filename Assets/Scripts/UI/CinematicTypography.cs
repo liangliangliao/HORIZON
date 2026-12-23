@@ -58,10 +58,24 @@ namespace Horizon.UI
             typography.rendered.alignment=alignment;
             if(typography.relief!=null) typography.relief.alignment=alignment;
         }
+        // A receipt already has explicit row breaks. Never orphan the last
+        // digits of an amount on a new row at a narrow phone aspect ratio.
+        public static void ScoreLayout(Text text,bool enable)
+        {
+            if(text==null) return;
+            var t=text.GetComponent<CinematicTypography>();
+            if(t==null || t.rendered==null) return;
+            var wrap=enable?TextWrappingModes.NoWrap:TextWrappingModes.Normal;
+            t.rendered.textWrappingMode=wrap;
+            if(t.relief!=null) t.relief.textWrappingMode=wrap;
+            if(t.styledMaterial!=null && t.styledMaterial.HasProperty("_FaceDilate"))
+                t.styledMaterial.SetFloat("_FaceDilate",enable?.43f:0);
+        }
         public static void Size(Text text,int size)
         {
             if(text==null || text.fontSize==size) return;
             text.fontSize=size;
+            if(text.resizeTextForBestFit) text.resizeTextMaxSize=size;
             var typography=text.GetComponent<CinematicTypography>();
             if(typography?.rendered==null) return;
             typography.rendered.fontSizeMin=size*.75f;

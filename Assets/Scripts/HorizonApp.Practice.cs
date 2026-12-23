@@ -183,14 +183,14 @@ namespace Horizon
         private IEnumerator PlayPracticeRewardCinematic(RectTransform owner,PracticeRewardCinematic film)
         {
             var reveal=CinematicRevealGraphic.Attach(owner,practiceSubtitle.transform.GetSiblingIndex());
-            var backing=View.Panel(owner,"Receipt contrast",new Color(.028f,.016f,.040f,0),.065f,.326f,.935f,.486f,24);
-            backing.transform.SetSiblingIndex(practiceMeter.transform.GetSiblingIndex());
-            backing.raycastTarget=false;
-            practiceSubtitle.color=new Color(.014f,.03f,.05f,.38f);
+            var flight=PrizeFlightGraphic.Attach(owner,practiceSubtitle.transform.GetSiblingIndex());
+            practiceSubtitle.color=Color.clear;
             var meter=(RectTransform)practiceMeter.transform;
             meter.anchorMin=new Vector2(.075f,.329f);
             meter.anchorMax=new Vector2(.925f,.483f);
-            practiceMeter.color=Palette.Gold;
+            practiceMeter.color=new Color(1,.74f,.14f);
+            CinematicTypography.ScoreLayout(practiceMeter,true);
+            CinematicTypography.Size(practiceMeter,film.GainCount<2?126:film.GainCount==2?98:film.GainCount==3?74:53);
             practiceCosts=View.Label(owner,"Practice cost","",29,Palette.Coral,TextAnchor.MiddleCenter,.07f,.104f,.93f,.153f);
             practiceCaption.text="";
             practiceHeading.alignment=TextAnchor.MiddleCenter;
@@ -215,16 +215,19 @@ namespace Horizon
                     float effectAge=frame.Age<0?pose-PracticeRewardCinematic.ReleaseTime:frame.Age;
                     reveal.Sample(effectAge,charge,frame.Release,film.Seed,world.CaseRevealOrigin,false,reduced);
                     float resultAge=time-PracticeRewardCinematic.GainTime;
+                    var score=new PrizeFlight(time,false,film.GainCount,reduced);
+                    flight.Sample(score,film.Theme,world.CaseRevealOrigin,film.Seed);
                     float receiptLight=reduced?1:ImmersiveMotion.Smooth((resultAge+.02f)/.19f);
-                    practiceSubtitle.color=new Color(.014f,.03f,.05f,Mathf.Lerp(.38f,.79f,receiptLight));
+                    practiceSubtitle.color=new Color(.014f,.03f,.05f,.51f*receiptLight);
                     string gains=film.Changes(time,true,reduced), cost=film.Changes(time,false,reduced);
                     if(!film.HasGain && resultAge>=0) gains="今日暂无新增";
                     practiceMeter.text=gains;
-                    backing.color=new Color(.028f,.016f,.040f,gains.Length==0?0:.73f*receiptLight);
+                    if(film.GainCount>=4 && gains.Length>0)
+                        CinematicTypography.Size(practiceMeter,gains.Contains("　")?52:76);
                     float emphasis=ImmersiveMotion.Punch(resultAge,.34f);
                     for(int axis=0;axis<6;axis++)
                         if(film.TicksAt(axis)>0) emphasis=Mathf.Max(emphasis,.71f*ImmersiveMotion.Punch(time-film.ContactTime(axis),.21f));
-                    meter.localScale=Vector3.one*(reduced?1:1+.32f*emphasis*VisualPreferences.Draw.Kick);
+                    meter.localScale=Vector3.one*(reduced?1:1+(.15f*emphasis+.054f*score.ScorePulse)*VisualPreferences.Draw.Kick);
                     practiceCosts.text=cost.Length>0?"本次付出　"+cost:"";
                     practiceHeading.text=PracticeRewardStage(film,time,reduced);
                     practiceHeading.color=frame.Age<0?Color.Lerp(Palette.Mint,Palette.Gold,charge):Palette.Gold;
@@ -237,9 +240,11 @@ namespace Horizon
             }
             if(reveal!=null) reveal.Clear();
             if(focus!=null) Destroy(focus.gameObject);
-            if(backing!=null) Destroy(backing.gameObject);
+            if(flight!=null) Destroy(flight.gameObject);
             if(owner==practicePage && owner!=null)
             {
+                CinematicTypography.ScoreLayout(practiceMeter,false);
+                CinematicTypography.Size(practiceMeter,78);
                 practiceHeading.alignment=TextAnchor.MiddleLeft;
                 practiceHeading.fontSize=24;
                 practiceHeading.resizeTextMaxSize=24;
