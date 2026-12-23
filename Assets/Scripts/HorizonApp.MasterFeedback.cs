@@ -61,7 +61,7 @@ namespace Horizon
             curtain.raycastTarget=false;
             var caption = overlay.gameObject.AddComponent<CinematicCaption>(); caption.EventId = e.id;
             caption.Flash = View.Fill(overlay,"Cinematic impact flash",Color.clear,0,0,1,1); caption.Flash.raycastTarget=false;
-            caption.Phase=View.Label(overlay,"Cinematic phase copy","",23,accent,TextAnchor.MiddleCenter,.06f,HorizonCinemaLayout.PhaseBottom,.94f,HorizonCinemaLayout.PhaseTop);
+            caption.Phase=View.Label(overlay,"Cinematic phase copy","",e.kind==DomainEventKind.TimeEcho?32:23,accent,TextAnchor.MiddleCenter,.06f,HorizonCinemaLayout.PhaseBottom,.94f,HorizonCinemaLayout.PhaseTop);
             caption.Title = View.Label(overlay, "Reward event title", e.title, e.tier == RewardTier.Mythic ? 76 : 62, accent, TextAnchor.MiddleCenter, .035f,HorizonCinemaLayout.TitleBottom,.965f,HorizonCinemaLayout.TitleTop);
             caption.Story = View.Label(overlay, "Reward story", e.detail,35,Palette.Text,TextAnchor.MiddleCenter,.055f,HorizonCinemaLayout.StoryBottom,.945f,HorizonCinemaLayout.StoryTop);
             caption.Multiplier = View.Label(overlay, "Reward resilience", "",104,Palette.Gold,TextAnchor.MiddleCenter,.06f,HorizonCinemaLayout.MultiplierBottom,.94f,HorizonCinemaLayout.MultiplierTop);
@@ -122,7 +122,7 @@ namespace Horizon
         private Button RewardChargeButton(RectTransform parent)
         {
             Button button=View.Button(parent,"Focus reward charge","聚焦蓄力",world.FocusRewardCharge,
-                .39f,.071f,.61f,.118f,Palette.Deep,Palette.Mint,22);
+                .38f,.071f,.62f,.123f,Palette.Deep,Palette.Mint,30);
             button.gameObject.SetActive(false);
             return button;
         }

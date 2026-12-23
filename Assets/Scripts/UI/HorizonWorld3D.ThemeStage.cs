@@ -10,9 +10,11 @@ namespace Horizon.UI
         private sealed class ThemeStage
         {
             public Transform Root;
+            public readonly LineRenderer[] Trails=new LineRenderer[2];
             public System.Action<float,float,float,float> Pose;
         }
         private ThemeStage todayStage, returnStage;
+        private Material trackClay, diagramInk;
 
         private static float Arrive(float time,int n,bool echo)
         {
@@ -20,7 +22,7 @@ namespace Horizon.UI
             return Smooth(at-(n<3?.62f:.15f),at,time);
         }
 
-        private static void FrameTheme(ThemeStage stage,Vector3 origin,float time,bool echo,bool still,float scale)
+        private void FrameTheme(ThemeStage stage,Vector3 origin,float time,bool echo,bool still,float scale)
         {
             float age=time-RevealRhythm.Impact(echo);
             float clock=age<0?Mathf.Min(time,RevealRhythm.Hold(echo)):time;
@@ -34,12 +36,47 @@ namespace Horizon.UI
             root.localRotation=Quaternion.Euler(0,still?0:8*(1-Smooth(0,1.36f,clock)),kick*1.3f*Mathf.Sin(clock*62));
             root.localScale=Vector3.one*scale*(1+.038f*kick-.39f*after);
             stage.Pose(clock,open,pulse,age);
+            FrameTrails(stage,clock,echo,still,pulse);
+        }
+
+        // Two tapered 3D arcs pass behind and in front of the action. Each return
+        // tightens their radius, then the subject is alone for the silent beat.
+        private void FrameTrails(ThemeStage stage,float time,bool echo,bool still,float pulse)
+        {
+            float hold=RevealRhythm.Hold(echo);
+            float end=Smooth(hold-.36f,hold,time);
+            float level=still || time>=hold?0:RevealRhythm.Charge(time,echo)*(1-end);
+            float t=Mathf.Clamp01(time/hold);
+            float angle=2.4f*time+11*t*t*t;
+            Color tint=Color.Lerp(new Color(.24f,.77f,1.63f),new Color(1.72f,.95f,.26f),Smooth(.37f,.88f,t));
+            for(int i=0;i<stage.Trails.Length;i++)
+            {
+                var trail=stage.Trails[i];
+                CaseEffect(trail,3,tint,level*1.44f,0,time,0);
+                if(!trail.gameObject.activeSelf) continue;
+                trail.widthMultiplier=.037f+.044f*level+.035f*pulse;
+                for(int j=0;j<trail.positionCount;j++)
+                {
+                    float lag=1-j/(float)(trail.positionCount-1);
+                    float a=angle+i*Mathf.PI-lag*(1.19f+level*2.03f);
+                    float r=(.54f+.106f*lag-.066f*pulse)*(1-.60f*end);
+                    float x=r*Mathf.Cos(a), z=r*Mathf.Sin(a);
+                    trail.SetPosition(j,new Vector3(x,.321f+(i==0?.43f:-.43f)*x+.18f*z,z));
+                }
+            }
         }
 
         private ThemeStage BuildTheme(Transform parent,RevealTheme theme,bool echo)
         {
             Transform root=Group((echo?"Return of ":"Action • ")+theme.Motif,parent);
             var stage=new ThemeStage {Root=root};
+            EnsureCaseEffectMaterial();
+            for(int i=0;i<stage.Trails.Length;i++)
+            {
+                var trail=stage.Trails[i]=CaseRibbon(root,"Gathering arc "+i);
+                trail.positionCount=22;
+                trail.gameObject.SetActive(false);
+            }
             switch(theme.Motif)
             {
                 case RevealMotif.Finish: BuildFinish(stage,echo); break;
@@ -56,7 +93,13 @@ namespace Horizon.UI
             Transform road=Group("Three lane track",root);
             road.localRotation=Quaternion.Euler(-24,0,0);
             road.localPosition=new Vector3(0,.19f,0);
-            Box(road,"Track",Vector3.zero,new Vector3(.94f,.042f,.95f),pink);
+            if(trackClay==null)
+            {
+                trackClay=Lit(new Color(.39f,.076f,.044f));
+                trackClay.SetFloat("_Coat",0);
+                trackClay.SetFloat("_Smoothness",.12f);
+            }
+            Box(road,"Track",Vector3.zero,new Vector3(.94f,.042f,.95f),trackClay);
             for(int i=0;i<4;i++)
                 Box(road,"Lane divider",new Vector3((i-1.5f)*.30f,.026f,0),new Vector3(.013f,.009f,.93f),ivory);
             Transform[] strides=new Transform[6], tape=new Transform[2];
@@ -81,14 +124,15 @@ namespace Horizon.UI
                     Box(half,"Check",new Vector3(-(j+.5f)*.052f*side,(j%2==i?.02f:-.02f),-.011f),
                         new Vector3(.051f,.039f,.008f),dark);
             }
-            var trail=Box(road,"Next distance",new Vector3(0,.05f,0),new Vector3(.08f,.013f,.92f),portalLight);
+            var trail=Box(road,"Next distance",Vector3.zero,Vector3.one,portalLight);
             stage.Pose=(t,open,pulse,age)=>{
                 float run=0;
                 for(int i=0;i<6;i++)
                 {
                     float f=Arrive(t,i,echo);
                     run+=f;
-                    strides[i].localScale=Vector3.one*(echo?.32f+.68f*f:f);
+                    float stamp=1+.26f*Mathf.Sin(Mathf.PI*f);
+                    strides[i].localScale=Vector3.one*stamp*(echo?.63f+.37f*f:f);
                 }
                 float foot=Mathf.Abs(Mathf.Sin(Mathf.PI*run));
                 shoe.localPosition=new Vector3(.067f*Mathf.Cos(run*Mathf.PI),.055f+.11f*foot+.12f*open,
@@ -100,7 +144,9 @@ namespace Horizon.UI
                     tape[i].localRotation=Quaternion.Euler(0,-side*(9*pulse+125*open),side*39*open);
                     tape[i].localScale=new Vector3(1+.02f*pulse,1,1);
                 }
-                trail.localScale=new Vector3(.07f*open,.013f,echo?.95f:.38f);
+                float length=echo?.104f*run+.326f*open:.38f*open;
+                trail.localPosition=new Vector3(0,.05f,(echo?.475f:-.095f)-.5f*length);
+                trail.localScale=new Vector3(.034f+.032f*open,.013f,length);
             };
         }
 
@@ -113,6 +159,14 @@ namespace Horizon.UI
             var pages=new Transform[3];
             var dots=new Transform[5];
             var links=new Transform[5];
+            // Additive light on ivory otherwise makes a "joined" line indistinguishable
+            // from a blank page. Keep the diagram on matte blue ink inside the book.
+            if(diagramInk==null)
+            {
+                diagramInk=Lit(new Color(.018f,.054f,.142f));
+                diagramInk.SetFloat("_Coat",0);
+                diagramInk.SetFloat("_Smoothness",.08f);
+            }
             Box(book,"Gilt spine",Vector3.zero,new Vector3(.066f,.078f,.70f),gold);
             for(int i=0;i<2;i++)
             {
@@ -120,6 +174,8 @@ namespace Horizon.UI
                 Transform leaf=covers[i]=Group("Hard cover",book);
                 Box(leaf,"Linen",Vector3.right*(side*.245f),new Vector3(.494f,.038f,.704f),teal);
                 Box(leaf,"Page block",new Vector3(.238f*side,.049f,0),new Vector3(.454f,.063f,.653f),ivory);
+                Box(leaf,"Diagram field",new Vector3(.236f*side,.082f,.064f),new Vector3(.411f,.008f,.426f),diagramInk);
+                Box(leaf,"Gilt header",new Vector3(.236f*side,.09f,.249f),new Vector3(.324f,.004f,.007f),gold);
                 for(int j=0;j<3;j++)
                     Box(leaf,"Ink rule",new Vector3(.22f*side,.084f,-.19f-j*.036f),
                         new Vector3(j==2?.216f:.31f,.006f,.012f),dark);
@@ -132,8 +188,8 @@ namespace Horizon.UI
                 for(int j=0;j<4;j++)
                     Box(leaf,"Notes",new Vector3(.2f,.006f,.12f-j*.078f),new Vector3(.29f,.004f,.016f),teal);
             }
-            Vector3[] points={new Vector3(-.34f,.14f,.04f),new Vector3(-.165f,.14f,.207f),
-                new Vector3(.16f,.14f,.18f),new Vector3(.341f,.14f,-.04f),new Vector3(0,.14f,-.105f)};
+            Vector3[] points={new Vector3(-.34f,.16f,.035f),new Vector3(-.165f,.16f,.195f),
+                new Vector3(.16f,.16f,.18f),new Vector3(.341f,.16f,-.04f),new Vector3(0,.16f,-.096f)};
             for(int i=0;i<5;i++)
             {
                 dots[i]=Shape(book,"Idea "+i,PrimitiveType.Sphere,points[i],Vector3.one*.063f,portalLight);
@@ -155,7 +211,8 @@ namespace Horizon.UI
                 {
                     float f=i==4?open:Arrive(t,i+1,echo);
                     Vector3 delta=points[(i+1)%5]-points[i];
-                    dots[i].localScale=Vector3.one*.069f*(echo?1:Arrive(t,i,echo));
+                    float lit=Arrive(t,i,echo);
+                    dots[i].localScale=Vector3.one*.064f*((echo?.54f+.46f*lit:lit)+.58f*Mathf.Sin(lit*Mathf.PI));
                     links[i].localPosition=points[i]+.5f*f*delta;
                     links[i].localScale=new Vector3(.018f,.014f,delta.magnitude*f);
                 }
@@ -168,7 +225,7 @@ namespace Horizon.UI
         {
             Transform room=stage.Root;
             Box(room,"Parquet",Vector3.zero,new Vector3(.98f,.045f,.62f),wood);
-            Box(room,"Back wall",new Vector3(0,.334f,.27f),new Vector3(.98f,.67f,.046f),teal);
+            Box(room,"Back wall",new Vector3(0,.334f,.27f),new Vector3(.98f,.67f,.046f),dark);
             Box(room,"Side wall",new Vector3(-.477f,.33f,.03f),new Vector3(.038f,.65f,.48f),ivory);
             for(int i=0;i<3;i++)
                 Box(room,"Shelf",new Vector3(-.24f,.075f+i*.179f,.113f),new Vector3(.401f,.026f,.235f),ivory);
@@ -196,7 +253,7 @@ namespace Horizon.UI
                     objects[i].localPosition=Vector3.Lerp(start,end,f)+Vector3.up*(.22f*Mathf.Sin(f*Mathf.PI));
                     objects[i].localRotation=Quaternion.Euler(0,(1-f)*(i*21-44),90*(1-f));
                 }
-                float aperture=(echo?.17f*(Arrive(t,0,true)+Arrive(t,1,true)):.14f)*Arrive(t,2,echo)
+                float aperture=(echo?.12f*Arrive(t,0,true)+.14f*Arrive(t,1,true):0)+.14f*Arrive(t,2,echo)
                     +.07f*Arrive(t,3,echo)+.075f*Arrive(t,4,echo)+.09f*Arrive(t,5,echo);
                 aperture=Mathf.Lerp(aperture,1,open);
                 for(int i=0;i<2;i++)

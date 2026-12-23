@@ -193,6 +193,9 @@ namespace Horizon
             practiceMeter.color=Palette.Gold;
             practiceCosts=View.Label(owner,"Practice cost","",29,Palette.Coral,TextAnchor.MiddleCenter,.07f,.104f,.93f,.153f);
             practiceCaption.text="";
+            practiceHeading.alignment=TextAnchor.MiddleCenter;
+            practiceHeading.resizeTextMaxSize=40;
+            practiceHeading.fontSize=40;
             practiceHeading.text=film.Theme.First;
             practiceSkip.GetComponentInChildren<Text>().text=themePreview?"结束预览":"查看回执";
             practiceSkip.gameObject.SetActive(true);
@@ -224,6 +227,7 @@ namespace Horizon
                     meter.localScale=Vector3.one*(reduced?1:1+.32f*emphasis*VisualPreferences.Draw.Kick);
                     practiceCosts.text=cost.Length>0?"本次付出　"+cost:"";
                     practiceHeading.text=PracticeRewardStage(film,time,reduced);
+                    practiceHeading.color=frame.Age<0?Color.Lerp(Palette.Mint,Palette.Gold,charge):Palette.Gold;
                     CinematicTypography.Sweep(practiceMeter,reduced?-1:time-PracticeRewardCinematic.GainTime);
                     if(time>=PracticeRewardCinematic.Duration) break;
                     time=Mathf.Min(PracticeRewardCinematic.Duration,time+
@@ -234,6 +238,13 @@ namespace Horizon
             if(reveal!=null) reveal.Clear();
             if(focus!=null) Destroy(focus.gameObject);
             if(backing!=null) Destroy(backing.gameObject);
+            if(owner==practicePage && owner!=null)
+            {
+                practiceHeading.alignment=TextAnchor.MiddleLeft;
+                practiceHeading.fontSize=24;
+                practiceHeading.resizeTextMaxSize=24;
+                practiceHeading.color=Palette.Mint;
+            }
             if(owner==practicePage && owner!=null && skipPracticeReveal)
                 world.SamplePracticeRewardCinematic(film,film.Sample(PracticeRewardCinematic.Duration,archive.preferences.reducedMotion),playCues:false);
         }

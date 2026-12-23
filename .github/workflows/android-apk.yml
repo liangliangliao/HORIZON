@@ -344,7 +344,7 @@ jobs:
             for phase in today echo; do
               take="artifacts/theme-preview/$theme-$phase"
               test -s "$take/cues.pcm"
-              tools/media/ffmpeg -hide_banner -loglevel error -y -framerate 12 -i "$take/frame-%05d.jpg" -f s16le -ar 22050 -ac 1 -i "$take/cues.pcm" -c:v libx264 -crf 18 -pix_fmt yuv420p -af apad -c:a aac -shortest -movflags +faststart "$RUNNER_TEMP/theme-preview/$theme-$phase.mp4"
+              tools/media/ffmpeg -hide_banner -loglevel error -y -framerate 24 -i "$take/frame-%05d.jpg" -f s16le -ar 22050 -ac 1 -i "$take/cues.pcm" -c:v libx264 -crf 18 -pix_fmt yuv420p -af apad -c:a aac -shortest -movflags +faststart "$RUNNER_TEMP/theme-preview/$theme-$phase.mp4"
             done
           done
       - name: Upload paired action and echo previews

@@ -228,7 +228,8 @@ namespace Horizon.Tests
             var pixels=new Texture2D(360,640,TextureFormat.RGB24,false);
             try
             {
-                Time.captureFramerate=12;
+                const int fps=24;
+                Time.captureFramerate=fps;
                 world.Cinematics.enabled=false;
                 world.WorldCamera.aspect=9f/16;
                 foreach(string id in new[]{"jog","study","tidy"})
@@ -242,13 +243,25 @@ namespace Horizon.Tests
                     string subject=(echo?"Return of ":"Action • ")+RevealTheme.For(id).Motif;
                     int last=-1,frame=0;
                     byte[] mix=null;
-                    bool visible=false;
-                    while(Get<bool>(app,"themePreview") && frame<240)
+                    bool visible=false,arcsVisible=false,arcsHeld=false;
+                    while(Get<bool>(app,"themePreview") && frame<20*fps)
                     {
                         if(last==Time.frameCount) { yield return null; continue; }
                         last=Time.frameCount;
                         var stage=world.GetComponentsInChildren<Transform>().FirstOrDefault(o=>o.name==subject);
                         if(stage!=null && stage.GetComponentsInChildren<Renderer>().Any(r=>r.enabled)) visible=true;
+                        if(stage!=null)
+                        {
+                            var arc=stage.Find("Gathering arc 0");
+                            Assert.NotNull(arc);
+                            if(arc.gameObject.activeInHierarchy) arcsVisible=true;
+                            float seconds=frame/(float)fps;
+                            if(seconds>=RevealRhythm.Hold(echo)+.085f && seconds<RevealRhythm.Impact(echo))
+                            {
+                                Assert.IsFalse(arc.gameObject.activeInHierarchy);
+                                arcsHeld=true;
+                            }
+                        }
                         foreach(Transform child in canvas.GetComponentsInChildren<Transform>(true)) child.gameObject.layer=5;
                         canvas.renderMode=RenderMode.ScreenSpaceCamera; canvas.worldCamera=camera; canvas.planeDistance=5;
                         HorizonPortraitRenderer.Render(world,camera,canvas,target);
@@ -260,11 +273,12 @@ namespace Horizon.Tests
                         }
                         finally { RenderTexture.active=previous; }
                         File.WriteAllBytes(Path.Combine(path,$"frame-{frame++:D5}.jpg"),pixels.EncodeToJPG(92));
-                        if(frame%6==0) mix=echo?world.RecordedCinemaPcm():world.RecordedPracticePcm();
-                        if(echo) world.Cinematics.Advance(1f/12);
+                        if(frame%(fps/2)==0) mix=echo?world.RecordedCinemaPcm():world.RecordedPracticePcm();
+                        if(echo) world.Cinematics.Advance(1f/fps);
                         yield return null;
                     }
                     Assert.IsTrue(visible,subject);
+                    Assert.IsTrue(arcsVisible && arcsHeld,subject+" missed the sweep or the still beat");
                     Assert.IsFalse(Get<bool>(app,"themePreview"),"Preview failed to return to settings: "+id);
                     Assert.IsNotNull(mix);
                     Assert.IsTrue(mix.Any(v=>v!=0));

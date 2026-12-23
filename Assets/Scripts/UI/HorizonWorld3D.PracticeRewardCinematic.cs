@@ -237,16 +237,15 @@ namespace Horizon.UI
             for(int axis=0;axis<prizePieces.Length;axis++)
                 if(film.TicksAt(axis)>0) contact=Mathf.Max(contact,ImmersiveMotion.Punch(frame.Time-film.ContactTime(axis),.23f));
             Vector3 key=seam+new Vector3(0,.22f*release.Fire+.02f,-.24f);
+            key=Vector3.Lerp(seam+new Vector3(-.28f,.34f,-.84f),key,Smooth(0,.095f,frame.Age));
             if(detail>0)
                 key=Vector3.Lerp(key,actionTable.InverseTransformPoint(prizePieces[caseHeroAxis].position)+
                     new Vector3(-.18f,.34f,-.28f),detail);
             caseLight.transform.localPosition=key;
             caseLight.color = Color.Lerp(light, new Color(1, .89f, .71f), release.Flash);
-            caseLight.intensity=reduced?.32f:.10f+charge*(held?.56f:1.85f)*VisualPreferences.Draw.Light+
-                frame.LidStrain*1.6f+sparkAtLatch*.68f+release.Flash*4.0f+release.Fire*2.32f+
-                1.45f*detail+.48f*contact;
-            if (!reduced) caseLight.intensity = Mathf.Max(.1f, caseLight.intensity +
-                (VisualPreferences.Draw.Light-1)*(release.Flash*4.0f+release.Fire*2.32f+sparkAtLatch*.68f));
+            float gathering=held?.19f*charge:1.31f*charge+frame.LidStrain*.85f+sparkAtLatch*.51f;
+            caseLight.intensity=reduced?.32f:.10f+1.45f*detail+.48f*contact+
+                VisualPreferences.Draw.Light*(gathering+release.Flash*4.0f+release.Fire*2.32f);
             if (bloom != null) bloom.Echo = low || reduced ? 0 : (release.Flash * .27f + release.Fire * .21f)*VisualPreferences.Draw.Light;
             Vector3 worldSeam = actionTable.TransformPoint(seam);
             SampleScenicEnergy(caseScenic, worldSeam, .012f, light,reduced?0:.74f*Smooth(.12f,.81f,charge),release,seed);

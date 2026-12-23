@@ -277,9 +277,12 @@ namespace Horizon.UI
             Vector3 folio=EchoPath(story.Progress);
             echoImprint.localPosition=folio;
             float present=Smooth(RecordedEchoStory.PrepareAt,1.42f,pose);
-            echoImprint.localRotation=Quaternion.Euler((-12-55*present)*(1-story.Alignment),
+            // The memory opens out of the folio. Fold the paper into a small
+            // pedestal before the first beat, clear of the moving subject.
+            float folded=Smooth(.71f,1.69f,pose);
+            echoImprint.localRotation=Quaternion.Euler((-12-55*present)*(1-story.Alignment)*(1-folded),
                 -13+28*story.Progress,9*(1-story.Alignment));
-            echoImprint.localScale=Vector3.one*(1-.37f*story.Assembly);
+            echoImprint.localScale=Vector3.one*(1-.79f*folded)*(1-.37f*story.Assembly);
             echoImprint.gameObject.SetActive(true);
             echoRoute.gameObject.SetActive(!still && !story.Held && pose>=RecordedEchoStory.DevelopAt && age<0);
             for(int i=0;i<echoRoute.positionCount;i++)
@@ -298,8 +301,8 @@ namespace Horizon.UI
             float charge=Mathf.Clamp01(energyFrame.Inward+.15f*touch);
             Vector3 readerContact=PoseEchoReader(story,charge,age);
             float seat=Smooth(.42f,2.14f,pose);
-            Vector3 mount=Vector3.Lerp(folio,EchoArrival,seat)+new Vector3(0,.006f,-.155f);
-            FrameTheme(returnStage,mount,pose,true,still,.48f+.39f*seat);
+            Vector3 mount=Vector3.Lerp(folio,EchoArrival,seat)+new Vector3(0,.104f,-.251f);
+            FrameTheme(returnStage,mount,pose,true,still,.41f+.39f*seat);
             echoChargeOrigin=Vector3.Lerp(readerContact,mount+Vector3.up*.251f,seat*(1-Smooth(-.38f,0,age)));
             PoseEchoSubjects(story,still);
 
@@ -335,10 +338,15 @@ namespace Horizon.UI
             echoWindow.intensity=Mathf.Lerp(.58f,.25f,Mathf.Max(charge,impact))+.21f*story.Rest;
             movieLight.transform.localPosition=Vector3.Lerp(Vector3.Lerp(device,EchoArrival,impact),hero,prize)+
                 new Vector3(0,.30f,-.34f);
+            // Move the point source back while charging. A point source inside
+            // the shoe or page clips its colours before the actual strike.
+            float approach=1-Smooth(0,.095f,age);
+            movieLight.transform.localPosition=Vector3.Lerp(movieLight.transform.localPosition,
+                mount+new Vector3(-.34f,.69f,-.87f),approach);
             movieLight.range=4.4f;
             movieLight.color=Color.Lerp(Color.Lerp(echoTint,EchoGold,Mathf.Max(charge,impact)),
                 new Color(1f,.87f,.71f),prize);
-            movieLight.intensity=.24f+(story.Held?.59f:2.09f)*charge*VisualPreferences.Draw.Light+(1.38f*release.Flash+1.46f*release.Fire)*VisualPreferences.Draw.Light+1.05f*prize;
+            movieLight.intensity=.24f+(story.Held?.18f:1.38f)*charge*VisualPreferences.Draw.Light+(1.38f*release.Flash+1.46f*release.Fire)*VisualPreferences.Draw.Light+1.05f*prize;
             if(bloom!=null) bloom.Echo=LowCostEffects?0:(.065f*release.Flash+.069f*release.Fire)*VisualPreferences.Draw.Light;
             optics.Clear();
 
@@ -356,7 +364,7 @@ namespace Horizon.UI
             {
                 float beat=RevealRhythm.Peak(pose,true)*VisualPreferences.Draw.Kick;
                 float focusOnAction=seat*(1-Smooth(-.38f,.30f,age));
-                Vector3 shift=Vector3.up*(.166f*focusOnAction);
+                Vector3 shift=new Vector3((mount.x-look.x)*focusOnAction,.286f*focusOnAction,0);
                 look+=shift;
                 camera+=shift+new Vector3(.008f*beat*Mathf.Sin(74*pose),.006f*beat*Mathf.Cos(83*pose),.094f*beat);
                 lens-=1.38f*beat;
