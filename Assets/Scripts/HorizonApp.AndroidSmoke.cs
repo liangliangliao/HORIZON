@@ -495,10 +495,20 @@ namespace Horizon
                 }
                 Vector3 point=world.WorldCamera.WorldToScreenPoint(actor.position+(focusOffset??Vector3.up*1.3f));
                 AndroidSmoke.Require(point.z>0 && point.x>0 && point.x<frame.width && point.y>0 && point.y<frame.height,"The scene actor is outside the phone viewport.");
-                float minimum=1,maximum=0;
-                int radius=Mathf.Max(12,frame.width/24);
+                // A point on the action can be in the middle of a white page, or
+                // entirely inside the gold flare. Sample the projected subject and
+                // its edges, staying clear of the caption and button bands.
+                bool reveal=name.StartsWith("09-case-") || name.StartsWith("10-echo-");
+                int radius=Mathf.Max(12,reveal?frame.width/5:frame.width/24);
                 int left=Mathf.Max(0,(int)point.x-radius),right=Mathf.Min(frame.width,(int)point.x+radius);
                 int bottom=Mathf.Max(0,(int)point.y-radius),top=Mathf.Min(frame.height,(int)point.y+radius);
+                if(reveal)
+                {
+                    left=Mathf.Max(left,frame.width/25);
+                    right=Mathf.Min(right,frame.width-frame.width/25);
+                    bottom=Mathf.Max(bottom,Mathf.CeilToInt(frame.height*.365f));
+                    top=Mathf.Min(top,Mathf.FloorToInt(frame.height*.77f));
+                }
                 if(evidence!=null)
                 {
                     AndroidSmoke.Require(evidence.enabled && evidence.gameObject.activeInHierarchy,"The native evidence base is hidden: "+name);
@@ -520,12 +530,29 @@ namespace Horizon
                     left=Mathf.FloorToInt(min.x); right=Mathf.CeilToInt(max.x);
                     bottom=Mathf.FloorToInt(min.y); top=Mathf.CeilToInt(max.y);
                 }
+                // Check spatial variation within each channel. max(R,G,B) is
+                // constant on a gold-to-ivory gradient when red clips to 1.
+                Vector3 low=Vector3.one,high=Vector3.zero,total=Vector3.zero,squares=Vector3.zero;
+                int count=0;
                 for(int y=bottom;y<top;y+=3)
                     for(int x=left;x<right;x+=3)
-                    { Color c=frame.GetPixel(x,y); float light=Mathf.Max(c.r,c.g,c.b); minimum=Mathf.Min(minimum,light); maximum=Mathf.Max(maximum,light); }
+                    {
+                        Color c=frame.GetPixel(x,y);
+                        Vector3 rgb=new Vector3(c.r,c.g,c.b);
+                        low=Vector3.Min(low,rgb); high=Vector3.Max(high,rgb);
+                        total+=rgb; squares+=Vector3.Scale(rgb,rgb); count++;
+                    }
+                AndroidSmoke.Require(count>=16,"No visible subject area: "+name);
+                Vector3 mean=total/count;
+                Vector3 variance=squares/count-Vector3.Scale(mean,mean);
+                Vector3 range=high-low;
+                float contrast=Mathf.Max(range.x,range.y,range.z);
+                float deviation=Mathf.Sqrt(Mathf.Max(0,Mathf.Max(variance.x,variance.y,variance.z)));
+                float maximum=Mathf.Max(high.x,high.y,high.z);
                 Debug.Log("HORIZON native visibility: "+name+"; region="+left+","+bottom+"–"+right+","+top+
-                    "; min="+minimum.ToString("F4")+"; max="+maximum.ToString("F4"));
-                AndroidSmoke.Require(maximum-minimum>.045f && maximum>.12f,"The Android 3D viewport is blank or uniformly gray: "+name);
+                    "; range="+contrast.ToString("F4")+"; deviation="+deviation.ToString("F4")+"; max="+maximum.ToString("F4"));
+                AndroidSmoke.Require(contrast>.045f && maximum>.12f && deviation>.01f,
+                    "The Android 3D viewport is blank or uniformly gray: "+name);
                 AndroidSmoke.Frames.Add(name); AndroidSmoke.Write("running");
             }
             finally { if (frame!=null) Destroy(frame); }
