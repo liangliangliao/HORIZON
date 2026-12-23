@@ -182,19 +182,21 @@ namespace Horizon.UI
             {
                 if(prizePieces[axis]==null) continue;
                 float offset=reduced?0:film.GainSlot(axis)*PracticeRewardCinematic.ObjectSpacing;
-                SamplePracticeGain(axis,prizeAge-offset,reduced,film.GainSlot(axis));
+                SamplePracticeGain(axis,prizeAge-offset,reduced);
             }
             if(detail>0)
             {
-                Vector3 subject=prizePieces[caseHeroAxis].position+Vector3.up*.13f;
-                // Track the centre of the full group, not the left-most gain.
-                Vector3 prizeLook=subject-Vector3.up*.114f;
-                if(caseGainCount>1)
-                    prizeLook.x=chamber.position.x;
-                Vector3 prizeCamera=prizeLook+new Vector3(-.10f,.28f,-Mathf.Max(1.35f,(caseGainCount==1?.69f:1.43f)/aspect));
+                // The lens is vertical. Fit both outside lanes and the projected radius
+                // of a rotated book at maximum lift, including room for the camera tilt.
+                const float closeLens=36f;
+                Vector3 prizeLook=prizePieces[caseHeroAxis].position+Vector3.up*.016f;
+                prizeLook.x=chamber.position.x;
+                float halfWidth=PracticeGainSpan(caseGainCount)+.26f*PracticeGainScale(caseGainCount)+.055f;
+                float fit=halfWidth/(aspect*Mathf.Tan(.5f*closeLens*Mathf.Deg2Rad));
+                Vector3 prizeCamera=prizeLook+new Vector3(-.10f,.28f,-Mathf.Max(1.35f,fit));
                 look=Vector3.Lerp(look,prizeLook,detail);
                 camera=Vector3.Lerp(camera,prizeCamera,detail);
-                lens=Mathf.Lerp(lens,36,detail);
+                lens=Mathf.Lerp(lens,closeLens,detail);
             }
             WorldCamera.fieldOfView=lens;
             WorldCamera.transform.position=camera;
@@ -207,7 +209,13 @@ namespace Horizon.UI
             SamplePracticeRevealSounds(film,frame.Time,playCues && !reduced);
         }
 
-        private void SamplePracticeGain(int axis, float age, bool reduced,int slot)
+        private static float PracticeGainSpan(int count) =>
+            count<=1?0:count==2?.26f:count==3?.36f:count==4?.445f:.49f;
+
+        private static float PracticeGainScale(int count) =>
+            count<=2?1:count==3?.82f:count==4?.66f:.52f;
+
+        private void SamplePracticeGain(int axis, float age, bool reduced)
         {
             const float landingAge=PracticeRewardCinematic.LandingTime-PracticeRewardCinematic.PrizeTime;
             float lift=reduced?1:Smooth(0,.62f,age);
@@ -217,12 +225,13 @@ namespace Horizon.UI
             Transform item=prizePieces[axis];
             item.gameObject.SetActive(age>=0);
             float spread=Smooth(0,.29f,age);
-            float lane=caseGainCount<2?0:Mathf.Lerp(-.54f,.54f,slot/(float)(caseGainCount-1));
-            float width=caseGainCount<=2?1:caseGainCount==3?.82f:caseGainCount==4?.66f:.52f;
+            float lane=prizeLandings[axis].x;
+            float width=PracticeGainScale(caseGainCount);
             item.localPosition=Vector3.Lerp(new Vector3(lane*spread,.35f,-.22f),prizeLandings[axis],drift)+
                 Vector3.up*(lift*.49f*(1-drop)+bounce);
             item.localScale=Vector3.one*(width*spread*(.52f+.20f*lift*(1-drop)));
-            item.localRotation=Quaternion.Euler(-13*(1-drift),Mathf.Lerp(-86,21,lift)-21*drop,9*Mathf.Sin(Mathf.PI*drift));
+            float pitch=axis==2 || axis==3?-48f*lift+19f*drop:0;
+            item.localRotation=Quaternion.Euler(pitch-13*(1-drift),Mathf.Lerp(-86,21,lift)-21*drop,9*Mathf.Sin(Mathf.PI*drift));
             prizeSockets[axis].gameObject.SetActive(age >= (reduced?0:.85f));
             prizeBeams[axis].gameObject.SetActive(!reduced && age>=landingAge && age<landingAge+.18f);
         }

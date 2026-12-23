@@ -176,6 +176,17 @@ namespace Horizon.Tests
                             sawWave|=wave.gameObject.activeInHierarchy;
                             Vector3 bodyPosition=world.WorldCamera.WorldToViewportPoint(body.TransformPoint(Vector3.up*.29f));
                             bool visiblePrize=prizes.Any(item=>item!=null && item.gameObject.activeInHierarchy);
+                            if(visiblePrize && counter.text.Length>0)
+                            {
+                                foreach(var item in prizes)
+                                {
+                                    if(item==null || !item.gameObject.activeInHierarchy) continue;
+                                    Vector3 p=world.WorldCamera.WorldToViewportPoint(item.position+Vector3.up*.13f);
+                                    Assert.Greater(p.z,0f,item.name);
+                                    Assert.That(p.x,Is.InRange(.06f,.94f),$"{mode} {item.name} x at {frame}");
+                                    Assert.That(p.y,Is.InRange(.06f,.94f),$"{mode} {item.name} y at {frame}");
+                                }
+                            }
                             if(!reduced && release>=0 && screenField.gameObject.activeInHierarchy)
                             {
                                 Assert.IsFalse(visiblePrize);

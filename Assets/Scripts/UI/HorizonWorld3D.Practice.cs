@@ -294,7 +294,7 @@ namespace Horizon.UI
             {
                 if(ticks[axis]==0 || gainsOnly && ticks[axis]<0) continue;
                 float angle=count==1 ? 0 : Mathf.Lerp(-1.10f,1.10f,slot++/(float)(count-1));
-                prizeLandings[axis]=gainsOnly?new Vector3(Mathf.Sin(angle)*.65f,.018f,-.33f+Mathf.Abs(angle)*.087f):
+                prizeLandings[axis]=gainsOnly?new Vector3(PracticeGainSpan(count)*angle/1.10f,.018f,-.33f+Mathf.Abs(angle)*.087f):
                     new Vector3(Mathf.Sin(angle)*.61f,.16f,-.50f*Mathf.Cos(angle)-.16f);
                 var socket=Group(PracticeReward.Names[axis]+" landing",chamber);
                 socket.localPosition=prizeLandings[axis]-Vector3.up*.055f;
