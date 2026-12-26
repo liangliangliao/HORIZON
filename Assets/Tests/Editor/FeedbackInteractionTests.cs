@@ -17,29 +17,17 @@ namespace Horizon.Tests
         private const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
 
         [Test]
-        public void UnstartedBlockedAndForeignPointerReleasesCannotPlay()
+        public void LookingAheadAndChangingDirectionCannotPayOrConsumeTheDay()
         {
-            var go = new GameObject("Gesture", typeof(RectTransform), typeof(HorizonCardDrag));
-            try
-            {
-                var drag = go.GetComponent<HorizonCardDrag>();
-                int plays = 0;
-                drag.Played = _ => plays++;
-                drag.IsOverTarget = _ => true;
-                var first = new PointerEventData(null) { pointerId = 1 };
-                drag.OnEndDrag(first);
-                Assert.AreEqual(0, plays, "A release alone is not an action.");
-                drag.CanBegin = _ => false;
-                drag.OnBeginDrag(first); drag.OnEndDrag(first);
-                Assert.AreEqual(0, plays, "An overlay or another finger can own input.");
-                drag.CanBegin = _ => true;
-                drag.OnBeginDrag(first);
-                drag.OnEndDrag(new PointerEventData(null) { pointerId = 2 });
-                Assert.AreEqual(0, plays);
-                drag.OnEndDrag(first); drag.OnEndDrag(first);
-                Assert.AreEqual(1, plays, "A completed gesture is consumed once.");
-            }
-            finally { Object.DestroyImmediate(go); }
+            var life = new GameSession(1, 15);
+            life.TrySetAim(FutureAim.Create);
+            Assert.AreEqual("swapdraft", FutureProject.Opens(life.Aim, life.Hand[1]).Id);
+            life.TrySetAim(FutureAim.Breathe);
+            Assert.IsNull(FutureProject.Opens(life.Aim, life.Hand[1]));
+            Assert.IsEmpty(life.Actions);
+            Assert.IsEmpty(life.Pending);
+            Assert.AreEqual(6, life.Energy);
+            Assert.IsFalse(life.HasChosen);
         }
 
         [Test]

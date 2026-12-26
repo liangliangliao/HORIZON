@@ -26,8 +26,31 @@ namespace Horizon.Tests
         private static Button Button(HorizonApp app, string name)
         { var b = Get<RectTransform>(app, "root").GetComponentsInChildren<Button>().FirstOrDefault(x => x.name == name); Assert.IsNotNull(b, name); return b; }
 
-        private static HorizonCardDrag Card(HorizonApp app, string id)
-        { return Get<RectTransform>(app, "root").GetComponentsInChildren<HorizonCardDrag>().Single(x => x.name == id); }
+        private static void OpenAction(HorizonApp app, string id)
+        {
+            if (Get<GameSession>(app, "session").Aim == FutureAim.Unset) Button(app, "Aim Create").onClick.Invoke();
+            Button(app, "Action " + id).onClick.Invoke();
+        }
+
+        private static void Touch(HorizonApp app, string name)
+        {
+            Canvas.ForceUpdateCanvases();
+            var button = Button(app, name);
+            RectTransform rect = (RectTransform)button.transform;
+            Vector2 press = RectTransformUtility.WorldToScreenPoint(null, rect.TransformPoint(rect.rect.center));
+            var pointer = new PointerEventData(EventSystem.current) { pointerId = 0, position = press,
+                pressPosition = press, button = PointerEventData.InputButton.Left };
+            var hits = new List<RaycastResult>();
+            EventSystem.current.RaycastAll(pointer, hits);
+            Assert.IsNotEmpty(hits, name);
+            var hit = hits[0].gameObject;
+            Assert.AreEqual(button.gameObject, ExecuteEvents.GetEventHandler<IPointerClickHandler>(hit), name);
+            Assert.IsNull(ExecuteEvents.GetEventHandler<IDragHandler>(hit));
+            ExecuteEvents.ExecuteHierarchy(hit, pointer, ExecuteEvents.pointerDownHandler);
+            ExecuteEvents.ExecuteHierarchy(hit, pointer, ExecuteEvents.pointerUpHandler);
+            ExecuteEvents.ExecuteHierarchy(hit, pointer, ExecuteEvents.pointerClickHandler);
+        }
+
         private static void ReturnToTestHome() { Call(Object.FindObjectOfType<HorizonApp>(), "ShowHome"); }
 
         private static IEnumerator FinishDailyFeedback(HorizonApp app, int fromDay)
@@ -45,37 +68,41 @@ namespace Horizon.Tests
         }
 
         [UnityTest]
-        public IEnumerator PhoneCardIsRaycastableAndDragThroughEventSystemPlaysExactlyOnce()
+        public IEnumerator PhoneProjectionAndActionThroughEventSystemCommitExactlyOnce()
         {
             yield return new EnterPlayMode();
-            HorizonApp app = Object.FindObjectOfType<HorizonApp>(); if (app == null) app = new GameObject("Touch hand acceptance").AddComponent<HorizonApp>();
+            HorizonApp app = Object.FindObjectOfType<HorizonApp>();
+            if (app == null) app = new GameObject("Touch acceptance").AddComponent<HorizonApp>();
             yield return null;
-            var archive = new ArchiveData { seenSecondLife = true };
-            var life = GameSession.StartMasterLife(2, 15, RunMode.Quick); archive.active = life.Snapshot();
+            var life = GameSession.StartMasterLife(1, 15, RunMode.Quick);
+            var archive = new ArchiveData { active = life.Snapshot(), nextRareRun = 99 };
+            archive.Repair();
             Set(app, "archive", archive); Set(app, "session", life); Call(app, "BuildBoard");
-            yield return new WaitForSecondsRealtime(0.6f); Canvas.ForceUpdateCanvases();
-            HorizonCardDrag card = Card(app, life.Hand[2].Id); var face = card.GetComponent<HorizonCardSurface>();
-            Assert.IsNotNull(face); Assert.IsTrue(face.raycastTarget); Assert.Greater(face.Thickness, 0);
-            RectTransform rect = (RectTransform)card.transform;
-            Vector2 press = RectTransformUtility.WorldToScreenPoint(null, rect.TransformPoint(rect.rect.center));
-            var pointer = new PointerEventData(EventSystem.current) { pointerId = 0, position = press, pressPosition = press, button = PointerEventData.InputButton.Left };
-            var hits = new List<RaycastResult>(); EventSystem.current.RaycastAll(pointer, hits);
-            GameObject hit = null;
-            foreach (RaycastResult candidate in hits)
-                if (candidate.gameObject.GetComponentInParent<HorizonCardDrag>() == card) { hit = candidate.gameObject; break; }
-            Assert.IsNotNull(hit, "A physical finger must hit the card, not only a direct method call.");
-            Assert.AreEqual(hit, hits[0].gameObject, "No decorative overlay may steal the card touch.");
-            pointer.pointerPressRaycast = hits[0]; pointer.pointerDrag = ExecuteEvents.GetEventHandler<IDragHandler>(hit);
-            ExecuteEvents.ExecuteHierarchy(hit, pointer, ExecuteEvents.pointerDownHandler);
-            ExecuteEvents.Execute(pointer.pointerDrag, pointer, ExecuteEvents.initializePotentialDrag);
-            ExecuteEvents.Execute(pointer.pointerDrag, pointer, ExecuteEvents.beginDragHandler);
-            RectTransform target = Get<RectTransform>(app, "destinationBeacon");
-            pointer.position = RectTransformUtility.WorldToScreenPoint(null, target.TransformPoint(target.rect.center));
-            ExecuteEvents.Execute(pointer.pointerDrag, pointer, ExecuteEvents.dragHandler);
-            Assert.Greater(rect.localScale.x, 1, "Lift gives visible feedback.");
-            ExecuteEvents.Execute(pointer.pointerDrag, pointer, ExecuteEvents.endDragHandler);
-            ExecuteEvents.Execute(pointer.pointerDrag, pointer, ExecuteEvents.endDragHandler);
-            Assert.AreEqual(1, life.Actions.Count); Assert.AreEqual(card.name, life.Actions[0].cardId);
+            yield return null;
+            Touch(app, "Aim Breathe");
+            yield return null;
+            Touch(app, "Revise aim"); Touch(app, "Aim Create");
+            Assert.AreEqual(FutureAim.Create, archive.active.aim);
+            yield return null;
+            Touch(app, "Action practice");
+            var stale = Button(app, "Act now");
+            Touch(app, "Cancel");
+            stale.onClick.Invoke();
+            Assert.AreEqual(0, life.Actions.Count);
+            Assert.AreEqual(6, life.Energy);
+            Touch(app, "Action practice");
+            var confirm = Button(app, "Act now");
+            Touch(app, "Act now");
+            confirm.onClick.Invoke();
+            Assert.AreEqual(1, life.Actions.Count);
+            Assert.AreEqual(FutureAim.Create, life.Actions.Single().aim);
+            Assert.AreEqual("practice", life.Actions.Single().cardId);
+            Assert.AreEqual(1, archive.wallet.stardust);
+            yield return FinishDailyFeedback(app, 1);
+            Touch(app, "Action swapdraft");
+            Touch(app, "Act now");
+            Assert.AreEqual(2, life.Actions.Count);
+            Assert.AreEqual("swapdraft", life.Actions[1].cardId);
             yield return new ExitPlayMode();
         }
 
@@ -101,10 +128,10 @@ namespace Horizon.Tests
             Button(app, "Guide start").onClick.Invoke(); yield return new WaitForSecondsRealtime(0.4f);
             Assert.IsTrue(archive.playGuide.completed);
             Call(app, "RevealResourceNumbers", false);
-            Assert.IsTrue(Get<RectTransform>(app, "root").GetComponentsInChildren<Text>().Where(t => t.name == "Resource number").All(t => t.text.Contains("/10")));
+            Assert.AreEqual(6, Get<RectTransform>(app, "root").GetComponentsInChildren<Text>().Count(t => t.name == "Resource number" && t.text.Contains("/10")));
             yield return Capture(app, "52-first-life-board");
-            Call(app, "CardTapped", Card(app, life.Hand[1].Id)); yield return null;
-            Button(app, "Use card").onClick.Invoke();
+            OpenAction(app, life.Hand[1].Id); yield return null;
+            Button(app, "Act now").onClick.Invoke();
             yield return FinishDailyFeedback(app, 1);
             Assert.AreEqual(2, life.Day); Assert.AreEqual(1, life.Actions.Count);
             string before = JsonUtility.ToJson(life.Snapshot());
@@ -112,11 +139,11 @@ namespace Horizon.Tests
             yield return Capture(app, "53-first-life-future-schedule");
             Assert.AreEqual(before, JsonUtility.ToJson(life.Snapshot()));
             Button(app, "Master back").onClick.Invoke(); yield return null;
-            Call(app, "CardTapped", Card(app, life.Hand[2].Id)); yield return null;
-            Button(app, "Use card").onClick.Invoke(); yield return FinishDailyFeedback(app, 2);
+            OpenAction(app, life.Hand[2].Id); yield return null;
+            Button(app, "Act now").onClick.Invoke(); yield return FinishDailyFeedback(app, 2);
             Assert.AreEqual(3, life.Day);
             string selected = life.Hand[1].Id;
-            Call(app, "CardTapped", Card(app, selected)); yield return null;
+            OpenAction(app, selected); yield return null;
             Button(app, "Imagine this choice").onClick.Invoke(); yield return null;
             Button(app, "Start imagination").onClick.Invoke(); yield return null;
             while (archive.imagination.phase != ImaginePhase.Complete)
@@ -154,8 +181,8 @@ namespace Horizon.Tests
             }
             while (life.HasPredictionReview) life.MarkPredictionReviewed(); if (life.CanPredict) life.SkipPrediction();
             archive.active = life.Snapshot(); Call(app, "BuildBoard"); yield return null;
-            Call(app, "CardTapped", Card(app, "imagine")); yield return null;
-            Button(app, "Use card").onClick.Invoke(); yield return null;
+            OpenAction(app, "imagine"); yield return null;
+            Button(app, "Act now").onClick.Invoke(); yield return null;
             Button(app, "Start imagination").onClick.Invoke(); yield return null;
             while (archive.imagination.phase != ImaginePhase.Recover)
             { if (archive.imagination.phase == ImaginePhase.Preparation) Button(app, "Preparation action 0").onClick.Invoke();
@@ -191,12 +218,7 @@ namespace Horizon.Tests
             archive.Repair();
             Set(app, "session", life); Set(app, "archive", archive); Call(app, "ApplyPreferences"); Call(app, "BuildBoard");
             yield return new WaitForSecondsRealtime(0.4f);
-            // A captured GameSession cannot be reconstructed when EnterPlayMode reloads this coroutine.
-            HorizonCardDrag card = null;
-            foreach (HorizonCardDrag candidate in Get<RectTransform>(app, "root").GetComponentsInChildren<HorizonCardDrag>())
-                if (candidate.name == life.Hand[1].Id) { card = candidate; break; }
-            Assert.IsNotNull(card);
-            Call(app, "CardTapped", card); yield return null;
+            OpenAction(app, life.Hand[1].Id); yield return null;
             Button(app, "Lock decision").onClick.Invoke(); yield return null;
             Assert.IsTrue(life.InExecutionMode);
             Button(app, "Equip triggers").onClick.Invoke(); yield return null;
@@ -277,16 +299,19 @@ namespace Horizon.Tests
             Set(app, "archive", archive); Set(app, "session", life); Call(app, "ApplyPreferences"); Call(app, "BuildBoard");
             yield return new WaitForSecondsRealtime(0.35f); yield return Capture(app, "58-playable-wide-choices");
             RectTransform root = Get<RectTransform>(app, "root");
-            var cardRects = root.GetComponentsInChildren<HorizonCardDrag>().Select(c => (RectTransform)c.transform).ToArray();
-            Assert.AreEqual(3, cardRects.Length);
-            foreach (RectTransform rect in cardRects)
+            Button(app, "Aim Create").onClick.Invoke(); yield return null;
+            var actions = root.GetComponentsInChildren<Button>().Where(b => b.name.StartsWith("Action "))
+                .Select(c => (RectTransform)c.transform).ToArray();
+            Assert.AreEqual(3, actions.Length);
+            foreach (RectTransform rect in actions)
             { Assert.GreaterOrEqual(rect.rect.height / root.rect.height * 640, 48); Assert.GreaterOrEqual(rect.rect.width / root.rect.width * 360, 48); }
             bool sawBundle = false; int receipts = 0;
             for (int day = 1; day <= 12; day++)
             {
                 if (life.HasPredictionReview) { Button(app, "Continue").onClick.Invoke(); yield return null; }
                 if (life.CanPredict) { Button(app, "Lock prediction").onClick.Invoke(); yield return null; }
-                var playable = life.Hand.Where(life.CanPlay).ToArray(); CardSpec chosen = playable.Last();
+                // Keep the original twelve-day route deterministic. The optional fourth action has a separate touch test.
+                var playable = life.Hand.Take(3).Where(life.CanPlay).ToArray(); CardSpec chosen = playable.Last();
                 if (day <= 2) chosen = playable.First(c => c.Kind == CardKind.Growth);
                 else
                 {
@@ -296,7 +321,7 @@ namespace Horizon.Tests
                     else if (growth != null && life.Energy >= 4 && life.Mood >= 4 && day <= 12 - growth.Delay &&
                         (life.Ability < 6 || ProductExperience.GrowthEvidence(life) < 2)) chosen = growth;
                 }
-                Call(app, "CardTapped", Card(app, chosen.Id)); yield return null;
+                OpenAction(app, chosen.Id); yield return null;
                 if (day == 4)
                 {
                     Button(app, "Lock decision").onClick.Invoke(); yield return null;
@@ -309,7 +334,7 @@ namespace Horizon.Tests
                     yield return Capture(app, "59-prepared-execution-cost");
                     Button(app, "Execute next step").onClick.Invoke();
                 }
-                else Button(app, "Use card").onClick.Invoke();
+                else Button(app, "Act now").onClick.Invoke();
                 float until = Time.realtimeSinceStartup + 20;
                 while (Time.realtimeSinceStartup < until)
                 {
@@ -341,7 +366,8 @@ namespace Horizon.Tests
             var archive = new ArchiveData { active = life.Snapshot(), nextRareRun = 99, seenSecondLife = true,
                 preferences = new PlayerPreferences { reducedMotion = true, sound = false } }; archive.Repair();
             Set(app, "archive", archive); Set(app, "session", life); Call(app, "ApplyPreferences"); Call(app, "BuildBoard"); yield return null;
-            string target = life.Hand[1].Id; Call(app, "PrepareCardImagination", CardCatalog.FindById(target)); yield return null;
+            OpenAction(app, life.Hand[1].Id);
+            Button(app, "Imagine this choice").onClick.Invoke(); yield return null;
             Button(app, "Start imagination").onClick.Invoke(); yield return null;
             while (archive.imagination.phase != ImaginePhase.Complete)
             {
@@ -351,7 +377,7 @@ namespace Horizon.Tests
             }
             Button(app, "Keep future memory").onClick.Invoke(); yield return null;
             Button(app, "Cancel").onClick.Invoke(); yield return null;
-            Call(app, "CardTapped", Card(app, life.Hand[2].Id)); yield return null; Button(app, "Use card").onClick.Invoke();
+            OpenAction(app, life.Hand[2].Id); yield return null; Button(app, "Act now").onClick.Invoke();
             yield return FinishDailyFeedback(app, 1);
             Call(app, "ShowImaginationComparison"); yield return null; yield return Capture(app, "61-imagination-actual-divergence");
             Assert.IsTrue(archive.imaginationComparisons[0].actionObserved); Assert.IsFalse(archive.imaginationComparisons[0].actionMatched);
@@ -362,7 +388,7 @@ namespace Horizon.Tests
             string storePath = Path.Combine(Application.persistentDataPath, "HORIZON.life.json"); byte[] original = File.ReadAllBytes(storePath);
             Call(app, "StartPractice"); yield return null; yield return Capture(app, "62-isolated-practice-life");
             var practice = Get<GameSession>(app, "session"); Assert.AreNotSame(life, practice);
-            Call(app, "CardTapped", Card(app, practice.Hand[1].Id)); yield return null; Button(app, "Use card").onClick.Invoke(); yield return FinishDailyFeedback(app, 1);
+            OpenAction(app, practice.Hand[1].Id); yield return null; Button(app, "Act now").onClick.Invoke(); yield return FinishDailyFeedback(app, 1);
             Call(app, "OnApplicationPause", true); Call(app, "OnApplicationPause", false); yield return null;
             var store = new ArchiveStore(Path.Combine(Application.persistentDataPath, "HORIZON.life.json"), "HORIZON.PROTOTYPE.V1");
             CollectionAssert.AreEqual(original, File.ReadAllBytes(storePath), "Practice must never overwrite the persistent life.");
@@ -423,7 +449,7 @@ namespace Horizon.Tests
                 { yield return Capture(app, "68-story-boss"); Assert.IsTrue(life.CanResolveChapter("help")); Button(app, "Chapter route help").onClick.Invoke(); yield return null; }
                 CardSpec chosen = life.Hand[2];
                 if (day != 5 && life.Energy >= 4 && life.Hand[1].Id != "imagine" && life.CanPlay(life.Hand[1])) chosen = life.Hand[1];
-                Call(app, "CardTapped", Card(app, chosen.Id)); yield return null; Button(app, "Use card").onClick.Invoke();
+                OpenAction(app, chosen.Id); yield return null; Button(app, "Act now").onClick.Invoke();
                 if (day < 12) yield return FinishDailyFeedback(app, day);
                 else
                 {
@@ -445,7 +471,7 @@ namespace Horizon.Tests
             Assert.IsNotNull(Get<RectTransform>(app, "root").GetComponentsInChildren<ScrollRect>().Single(s => s.name == "Story path window"));
             Assert.AreEqual(model, JsonUtility.ToJson(original.me)); Assert.AreEqual(active, JsonUtility.ToJson(original.active));
             Call(app, "ExitPractice"); yield return null; Assert.AreSame(original, Get<ArchiveData>(app, "archive"));
-            Call(app, "BuildBoard"); yield return null; yield return Capture(app, "72-tall-phone-board", 2400);
+            Call(app, "BuildBoard"); Button(app, "Aim Create").onClick.Invoke(); yield return null; yield return Capture(app, "72-tall-phone-board", 2400);
             Call(app, "ShowSettings"); yield return null; Call(app, "ShowHome"); yield return null; yield return Capture(app, "73-tall-phone-home", 2400);
             Assert.IsFalse(Get<RectTransform>(app, "root").GetComponentsInChildren<Text>().Any(t => t.name == "Settings title"));
             yield return new ExitPlayMode();
@@ -488,7 +514,8 @@ namespace Horizon.Tests
             var archive = new ArchiveData { active = life.Snapshot(), seenSecondLife = true, nextRareRun = 99 };
             archive.preferences.reducedMotion = true; archive.preferences.sound = false; archive.playGuide.completed = true;
             Set(app, "archive", archive); Set(app, "session", life); Call(app, "ApplyPreferences"); Call(app, "BuildBoard");
-            yield return new WaitForSecondsRealtime(0.4f); yield return Capture(app, "74-extruded-phone-cards");
+            Button(app, "Aim Connect").onClick.Invoke();
+            yield return new WaitForSecondsRealtime(0.4f); yield return Capture(app, "74-project-actions");
             Call(app, "ShowMasterHub"); yield return null; yield return Capture(app, "75-expedition-hub");
             Button(app, "Choose life route").onClick.Invoke(); yield return null;
             Button(app, "Life route growth").onClick.Invoke(); yield return null;

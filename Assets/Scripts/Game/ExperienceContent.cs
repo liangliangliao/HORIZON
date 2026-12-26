@@ -169,8 +169,8 @@ namespace Horizon.Game
         public static string NextStep(GameSession session)
         {
             if (session.Energy == 0 && !session.HasChosen)
-                return "精力用尽了。选恢复牌，为下一次行动留出空间";
-            if (session.Actions.Count == 0) return "今天先选一张，看看它会去哪一天";
+                return "精力用尽了。先恢复一下，为下一次行动留出空间";
+            if (session.Actions.Count == 0) return "今天先做一件事，看看它会在哪天留下回声";
             if (!session.Actions.Exists(a => a.echoed))
             {
                 PendingEcho next = session.Pending.OrderBy(e => e.dueDay).FirstOrDefault();

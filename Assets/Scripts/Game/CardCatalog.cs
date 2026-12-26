@@ -252,6 +252,8 @@ namespace Horizon.Game
 
         public static CardSpec FindById(string id)
         {
+            CardSpec continuation = FutureProject.Find(id);
+            if (continuation != null) return continuation;
             CardSpec master = Array.Find(MasterContent.Actions, candidate => candidate.Id == id);
             if (master != null) return master;
             CardSpec story = Array.Find(CampaignContent.Actions, candidate => candidate.Id == id);

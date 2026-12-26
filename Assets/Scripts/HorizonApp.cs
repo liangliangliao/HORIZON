@@ -18,15 +18,7 @@ namespace Horizon
         private GameSession session;
         private RectTransform root;
         private RectTransform overlay;
-        private RectTransform trail;
-        private Text dragHint;
-        private RectTransform destinationBeacon;
-        private DropRingGraphic dropRing;
-        private Text dropTitle;
-        private Text boardHint;
-        private RectTransform handGuide;
         private HorizonWorld3D world;
-        private readonly Dictionary<HorizonCardDrag, CardSpec> cards = new Dictionary<HorizonCardDrag, CardSpec>();
         private bool busy;
         private int mapIndex;
         private int stationStage;
@@ -138,7 +130,6 @@ namespace Horizon
         private void Clear(bool immersive = false)
         {
             CancelAIRequest();
-            dragJourney = null;
             viewGeneration++;
             settingsVisible = false;
             SetPaused(false);
@@ -149,17 +140,7 @@ namespace Horizon
                 previous.SetActive(false);
                 Destroy(previous);
             }
-            cards.Clear();
             overlay = null;
-            trail = null;
-            dragHint = null;
-            destinationBeacon = null;
-            dropRing = null;
-            dropTitle = null;
-            boardHint = null;
-            handGuide = null;
-            activeDrag = null;
-            dropReady = false;
             busy = false;
             if (!immersive) Backdrop();
         }
@@ -174,7 +155,7 @@ namespace Horizon
         {
             Clear();
             View.Fill(root, "Black", Color.black, 0, 0, 1, 1);
-            View.Label(root, "First question", "你想看看未来的自己吗？", 51, Palette.Text,
+            View.Label(root, "First question", "你想走向怎样的未来？", 51, Palette.Text,
                 TextAnchor.MiddleCenter, 0.08f, 0.48f, 0.92f, 0.59f);
             View.Button(root, "Intro story chapters", "开始故事挑战", ShowChapterSelection,
                 0.14f, 0.36f, 0.86f, 0.44f, Palette.Mint, Palette.Ink, 36);
@@ -190,7 +171,7 @@ namespace Horizon
             View.Fill(root, "Black", new Color(0.012f, 0.025f, 0.043f, 0.63f), 0, 0, 1, 1);
             View.Fill(root, "Horizon", Palette.Mint, 0.1f, 0.47f, 0.9f, 0.471f);
             yield return new WaitForSeconds(0.8f);
-            View.Label(root, "Promise", "但你只能看到自己创造出来的未来。", 36,
+            View.Label(root, "Promise", "想法还没有写成未来。今天，你会做什么？", 36,
                 Palette.Text, TextAnchor.MiddleCenter, 0.08f, 0.29f, 0.92f, 0.39f);
             yield return new WaitForSeconds(3.5f);
             if (generation == viewGeneration) StartNewRun();
@@ -272,7 +253,7 @@ namespace Horizon
             View.Button(root, "Journey", "时间视野 · " + JourneyProgress.Name(archive.journey.Chapter), ShowJourney,
                 0.14f, 0.763f, 0.86f, 0.804f, Palette.Deep, Palette.Muted, 24);
             BuildMasterHome();
-            AddPracticeEntry(root, true);
+            AddPracticeEntry(root);
             View.Button(root, "Story chapters", "故事挑战 · 穿过困难，走向未来", ShowChapterSelection,
                 0.12f, 0.413f, 0.88f, 0.496f, Palette.Mint, Palette.Ink, 35);
         }
@@ -282,15 +263,10 @@ namespace Horizon
             if (archive.pendingFeedback != null) { ShowFeedback(); return; }
             if (session != null && session.HasPredictionReview) { ShowPredictionReview(); return; }
             if (session != null && session.CanPredict) { ShowPrediction(); return; }
-            Clear();
+            Clear(true);
             if (session == null) return;
             world.ShowBoard();
-            FutureRegion();
-            PresentRegion();
-            BuildDailyGuide();
-            ResourceRegion();
-            HandRegion();
-            BuildMasterBoard();
+            BuildProjectBoard();
             world.SetTimeline(session.Actions, session.Deadline);
             if (ShowChapterMoment()) return;
             if (session.UsesExpedition && ShowMirrorEncounter()) return;
@@ -352,7 +328,7 @@ namespace Horizon
             View.Fill(overlay, "Goal shade", new Color(0.01f, 0.028f, 0.048f, 0.97f), 0, 0, 1, 1, true);
             View.Label(overlay, "Goal title", "第 " + session.Deadline + " 天 · 带着准备好的自己抵达", 39, Palette.Text,
                 TextAnchor.MiddleCenter, 0.06f, 0.84f, 0.94f, 0.94f);
-            View.Label(overlay, "Core rule", "每天选一张牌 · 可以点牌，也可以向上拖动\n成长、恢复与支援，一起构成截止日的准备。", 30,
+            View.Label(overlay, "Core rule", "先想象一个方向，每天亲手做一件事。\n成长、恢复与支援，一起构成截止日的准备。", 30,
                 Palette.Muted, TextAnchor.MiddleCenter, 0.07f, 0.715f, 0.93f, 0.825f);
             string[] titles = { "成长准备 · 努力需要时间兑现", "状态准备 · 照顾抵达时的自己", "支持准备 · 留下连接与生活余量" };
             for (int i = 0; i < 3; i++)
@@ -579,194 +555,15 @@ namespace Horizon
             }, 0.17f, 0.06f, 0.83f, 0.13f, Palette.Mint, Palette.Ink);
         }
 
-        private void FutureRegion()
-        {
-            View.Panel(root, "Future readability", new Color(0.012f, 0.03f, 0.047f, 0.7f),
-                0.035f, 0.788f, 0.965f, 0.913f, 22);
-            Image hit = View.Fill(root, "Hold future", new Color(0, 0, 0, 0), 0.01f, 0.81f, 0.99f, 0.925f, true);
-            hit.gameObject.AddComponent<FutureHold>().Activated = ShowFocus;
-            View.Label(root, "Day", string.Format("DAY {0:00} / {1}", session.Day, session.Deadline), 37, Palette.Text,
-                TextAnchor.MiddleLeft, 0.055f, 0.949f, 0.5f, 0.988f);
-            View.Label(root, "Vision", "HORIZON " + Roman(session.UsesMasterRules ? Vision.MasterLevel : Vision.Level), 23, Palette.Mint,
-                TextAnchor.MiddleLeft, 0.055f, 0.92f, 0.46f, 0.949f);
-            WalletButton(root);
-            View.Button(root, "Goal", session.Master?.chapter != null ? session.Master.chapter.Goal : "第" + session.Deadline + "天展示 · 准备 " + ProductExperience.ReadyGates(session) + "/3", ShowGoal,
-                0.50f, 0.914f, 0.945f, 0.949f, Palette.Panel, Palette.Gold, 23);
-            View.Button(root, "Future plans", "未来安排 · " + PlayGuide.Scheduled(session).Count + " 个回声", () => { schedulePage = 0; ShowFutureSchedule(); },
-                0.075f, 0.875f, 0.49f, 0.911f, Palette.Panel, Palette.Mint, 22);
-            DrawPlayableFuture();
-            View.Button(root, "Map", "时间地图", () => ShowMap(true), 0.745f, 0.877f,
-                0.95f, 0.911f, new Color(0.09f, 0.20f, 0.23f, 0.8f), Palette.Text, 20);
-        }
-
         private static string Roman(int value) { return new[] { "I", "II", "III", "IV", "V", "VI", "VII", "VIII" }[Mathf.Clamp(value - 1, 0, 7)]; }
 
-        private void PresentRegion()
+        private void CommitAction(string id)
         {
-            string[] weekdays = { "星期一", "星期二", "星期三", "星期四", "星期五", "星期六", "星期日" };
-            ActionRecord recent = session.Actions.FindLast(a => a.day < session.Day);
-            View.Label(root, "Scene time", weekdays[(session.Day - 1) % 7] + " · " +
-                (recent?.kind == CardKind.Temptation ? "夜" : recent?.kind == CardKind.Growth ? "午后" : "清晨"),
-                23, Palette.Muted, TextAnchor.MiddleCenter, 0.065f, 0.754f, 0.49f, 0.788f);
-            destinationBeacon = View.Rect(root, "Play destination", 0.075f, 0.665f, 0.925f, 0.75f);
-            View.Panel(destinationBeacon, "Drop interior", new Color(0.012f, 0.08f, 0.11f, 0.16f),
-                0.02f, 0.07f, 0.98f, 0.93f, 75);
-            dropRing = destinationBeacon.gameObject.AddComponent<DropRingGraphic>();
-            dropRing.color = Palette.Gold;
-            dropRing.raycastTarget = false;
-            dropTitle = View.Label(destinationBeacon, "Drop title", "选一张牌，送进未来", 32,
-                Palette.Text, TextAnchor.MiddleCenter, 0.08f, 0.46f, 0.92f, 0.87f);
-            dragHint = View.Label(destinationBeacon, "Destination", "点牌查看 / 拖到这里行动", 24,
-                Palette.Mint, TextAnchor.MiddleCenter, 0.06f, 0.13f, 0.94f, 0.48f);
-            destinationBeacon.gameObject.AddComponent<GuidePulse>();
-        }
-
-        private void ResourceRegion()
-        {
-            DrawResourceOrbits();
-        }
-
-        private void TimelineRegion()
-        {
-            View.Label(root, "Past", session.Deadline + " 天旅程", 19, Palette.Muted, TextAnchor.MiddleLeft,
-                0.065f, 0.32f, 0.3f, 0.348f);
-            View.Fill(root, "Timeline", new Color(0.48f, 0.76f, 0.74f, 0.35f),
-                0.32f, 0.333f, 0.90f, 0.335f);
-            int firstVisibleDay = Mathf.Max(1, session.Day - 11);
-            for (int day = firstVisibleDay; day <= Mathf.Min(session.Deadline, firstVisibleDay + 11); day++)
-            {
-                float x = 0.32f + (day - firstVisibleDay) * 0.052f;
-                ActionRecord action = session.Actions.Find(a => a.day == day);
-                bool due = session.Pending.Exists(e => e.dueDay == day);
-                Color color = due ? Palette.Mint : action == null ? new Color(0.45f, 0.60f, 0.62f, 0.35f) :
-                    action.kind == CardKind.Temptation ? Palette.Coral :
-                    action.kind == CardKind.Growth ? Palette.Mint : Palette.Gold;
-                if (due) View.Panel(root, "Echo glow", new Color(color.r, color.g, color.b, 0.18f),
-                    x - 0.008f, 0.323f, x + 0.032f, 0.345f, 18);
-                View.Panel(root, "Past node", day == session.Day ? Palette.Text : color,
-                    x, 0.328f, x + 0.018f, 0.339f, 12);
-            }
-        }
-
-        private void HandRegion() { BuildReadableHand(); }
-
-        private IEnumerator RiseCard(RectTransform rect, CanvasGroup group, float delay)
-        {
-            int generation = viewGeneration;
-            if (rect == null || group == null) yield break;
-            group.alpha = 0;
-            rect.localScale = Vector3.one * 0.94f;
-            yield return new WaitForSeconds(delay);
-            if (generation != viewGeneration || rect == null || group == null) yield break;
-            float elapsed = 0;
-            while (elapsed < 0.22f)
-            {
-                if (generation != viewGeneration || rect == null || group == null) yield break;
-                elapsed += Time.deltaTime;
-                float t = Mathf.Clamp01(elapsed / 0.22f);
-                group.alpha = t;
-                if (rect.GetComponent<HorizonCardDrag>()?.IsDragging != true)
-                    rect.localScale = Vector3.one * Mathf.Lerp(0.94f, 1f, t);
-                yield return null;
-            }
-            if (generation != viewGeneration || rect == null || group == null) yield break;
-            group.alpha = 1;
-            if (rect.GetComponent<HorizonCardDrag>()?.IsDragging != true) rect.localScale = Vector3.one;
-        }
-
-        private void CardDragged(HorizonCardDrag drag, Vector2 pointer)
-        {
-            if (busy || overlay != null || trail == null || !cards.TryGetValue(drag, out CardSpec card)) return;
-            bool visible = pointer != Vector2.zero;
-            UpdateDragJourney(card, pointer, visible);
-            RevealResourceNumbers(visible);
-            trail.gameObject.SetActive(visible);
-            if (handGuide != null) handGuide.gameObject.SetActive(!visible);
-            bool ready = visible && IsInsideDropZone(pointer);
-            if (ready && !dropReady) world.TargetReady();
-            dropReady = ready;
-            dropRing.color = ready ? Palette.Mint : Palette.Gold;
-            dropRing.Thickness = ready ? 8 : 4;
-            dropRing.SetVerticesDirty();
-            dropTitle.text = ready ? PlayExperience.LandingLabel(card) : visible ? "再向上 · 进入金色圈" : "把卡牌拖到这里";
-            GuidePulse receiving = destinationBeacon.GetComponent<GuidePulse>();
-            receiving.Active = !visible;
-            receiving.BaseScale = ready ? 1.035f : 1;
-            destinationBeacon.localScale = Vector3.one * (ready ? 1.035f : 1);
-            // The receiving label stays in front of the carried card and never captures input.
-            destinationBeacon.SetAsLastSibling();
-            world.Aim(visible, ready, card.Kind);
-            if (!visible)
-            {
-                dragHint.text = "圈变亮 → 松手 → 行动生效";
-                activeDrag = null;
-                return;
-            }
-            world.Preview(card.Kind, card.GivesSupport);
-            Vector2 from = new Vector2(pointer.x, Screen.height * 0.31f);
-            RectTransformUtility.ScreenPointToLocalPointInRectangle(root, from, null, out Vector2 localFrom);
-            RectTransformUtility.ScreenPointToLocalPointInRectangle(root, pointer, null, out Vector2 localTo);
-            Vector2 vector = localTo - localFrom;
-            trail.pivot = new Vector2(0, 0.5f);
-            trail.anchoredPosition = localFrom;
-            trail.sizeDelta = new Vector2(vector.magnitude, ready ? 8 : 4);
-            trail.localRotation = Quaternion.Euler(0, 0, Mathf.Atan2(vector.y, vector.x) * Mathf.Rad2Deg);
-            dragHint.text = PlayExperience.DestinationLabel(card, session.Day, session.Deadline);
-            if (boardHint != null) boardHint.text = ready ? "已接住「" + card.Name + "」 · 松手即可" :
-                "今天：" + PlayExperience.NowLabel(card.Now);
-        }
-
-        private bool IsInsideDropZone(Vector2 pointer)
-        {
-            return !busy && overlay == null && DropTarget.Contains(destinationBeacon, pointer);
-        }
-
-        private void CardTapped(HorizonCardDrag drag)
-        {
-            if (busy || overlay != null || !cards.TryGetValue(drag, out CardSpec card)) return;
-            world.Preview(card.Kind, card.GivesSupport);
-            overlay = View.Rect(root, "Card explanation", 0, 0, 1, 1);
-            View.Fill(overlay, "Block touches", new Color(0.008f, 0.024f, 0.04f, 0.64f), 0, 0, 1, 1, true);
-            RectTransform panel = View.Panel(overlay, "Card details", Palette.Panel,
-                0.06f, 0.105f, 0.94f, 0.85f, 38).rectTransform;
-            panel.gameObject.AddComponent<PanelEntrance>();
-            View.Label(panel, "Name", card.Name, 48, Palette.Text, TextAnchor.MiddleLeft,
-                0.075f, 0.865f, 0.925f, 0.97f);
-            View.Label(panel, "Today", "今天\n" + PlayExperience.NowLabel(session.ImmediateEffect(card)), 32, Palette.Mint,
-                TextAnchor.MiddleLeft, 0.075f, 0.73f, 0.925f, 0.87f);
-            View.Label(panel, "Later", card.Delay == 0 ? "现在就能得到恢复。" :
-                "第 " + (session.Day + card.Delay) + " 天\n" + PlayExperience.FutureMeaning(card) +
-                (session.Day + card.Delay > session.Deadline ? "（超过本局截止日）" : ""),
-                30, Palette.Gold, TextAnchor.MiddleLeft, 0.075f, 0.58f, 0.925f, 0.73f);
-            bool available = session.CanPlay(card);
-            bool canImagine = session.CanPrepareImagination(card);
-            View.Label(panel, "Rule", available ? ExperienceContent.CardPurpose(card, session.Day, session.Deadline) :
-                PlayExperience.BlockReason(session, card), 25, available ? Palette.Muted : Palette.Coral,
-                TextAnchor.MiddleLeft, 0.075f, 0.445f, 0.925f, 0.58f);
-            View.Button(panel, "Cancel", "再想想", () => { Destroy(overlay.gameObject); overlay = null; },
-                0.075f, 0.055f, 0.43f, 0.19f, Palette.Deep, Palette.Text, 29);
-            Button confirm = View.Button(panel, "Use card", canImagine ? "先走一次失败预演" : available ? "就选它 · 今天行动" : "暂时无法使用", () =>
-            {
-                if (canImagine) { PrepareCardImagination(card); return; }
-                Destroy(overlay.gameObject);
-                overlay = null;
-                CardPlayed(drag);
-            }, 0.46f, 0.055f, 0.925f, 0.19f, Palette.Mint, Palette.Ink, 29);
-            confirm.interactable = available || canImagine;
-            AddDecisionLockButton(panel, card);
-            if (CanPrepareMaster && available && !session.InExecutionMode && (session.Day >= 3 || session.RunNumber >= 2) && card.Kind == CardKind.Growth)
-                View.Button(panel, "Imagine this choice", "行动前 · 预演一次失败与恢复", () => PrepareCardImagination(card),
-                    0.075f, 0.335f, 0.925f, 0.415f, Palette.Panel, Palette.Mint, 26);
-            View.RefreshText(overlay);
-        }
-
-        private void CardPlayed(HorizonCardDrag drag)
-        {
-            if (busy || !cards.TryGetValue(drag, out CardSpec card)) return;
-            if (session.CanPrepareImagination(card)) { PrepareCardImagination(card); return; }
-            if (!session.CanPlay(card)) return;
+            if (busy || session == null || session.HasChosen || archive.pendingFeedback != null) return;
+            CardSpec card = Array.Find(session.Hand, c => c.Id == id);
+            if (card == null || !session.CanPlay(card)) return;
             busy = true;
-            foreach (HorizonCardDrag item in cards.Keys) item.Available = false;
+            CloseMasterPage();
             RunSnapshot before = session.Snapshot();
             ActionRecord action = session.Choose(card.Id);
             session.RecordChoiceDuration((int)Mathf.Clamp((Time.unscaledTime - choiceVisibleSince) * 1000, 0, 300000));
@@ -777,7 +574,7 @@ namespace Horizon
             archive.pendingFeedback = new FeedbackRecord
             {
                 kind = FeedbackKind.Choice, runNumber = session.RunNumber, day = session.Day,
-                title = "今天选择了「" + card.Name + "」",
+                title = "今天做了「" + card.Name + "」",
                 description = "今天实际变化\n" + PlayExperience.NowLabel(change) + "\n\n" +
                     PlayExperience.FutureLabel(card, session.Day, session.Deadline), stardust = stars,
                 preparedGates = PreparedGateChanges(before),
@@ -794,58 +591,25 @@ namespace Horizon
                 PrepareDeadlineFeedback(session.CompletedRun, stars);
             }
             Save();
-            StartCoroutine(ResolveChoice(drag, card, action));
+            StartCoroutine(ResolveChoice(card));
         }
 
-        private IEnumerator ResolveChoice(HorizonCardDrag drag, CardSpec card, ActionRecord action)
+        private IEnumerator ResolveChoice(CardSpec card)
         {
-            trail.gameObject.SetActive(false);
-            if (handGuide != null) handGuide.gameObject.SetActive(false);
-            dropTitle.text = "已接住 · " + card.Name;
-            dragHint.text = PlayExperience.DestinationLabel(card, session.Day, session.Deadline);
-            dropRing.color = Palette.Mint;
-            world.Aim(false, false, card.Kind);
-            ReceiptPulse(root, new Vector2(0.5f, 0.7075f), Palette.Mint);
+            // The action is already saved. Neither taps during the transition nor
+            // a resume can post a second action or award the same stars again.
+            View.Fill(root, "Action accepted", Color.clear, 0, 0, 1, 1, true);
             world.Accept(card.Kind, card.GivesSupport, session.Day + card.Delay);
-            RectTransform selected = (RectTransform)drag.transform;
-            Vector3 start = selected.position;
-            float targetX = card.Kind == CardKind.Temptation ? 0.5f : FutureX(session.Day + card.Delay);
-            float targetY = card.Kind == CardKind.Temptation ? 0.24f :
-                card.Delay == 0 ? 0.54f : 0.85f;
-            Vector3 destination = new Vector3(Screen.width * targetX, Screen.height * targetY, start.z);
-            float travel = 0;
-            while (travel < 0.32f)
+            Haptic();
+            if (!archive.preferences.reducedMotion)
             {
-                travel += Time.deltaTime;
-                float t = Mathf.SmoothStep(0, 1, Mathf.Clamp01(travel / 0.32f));
-                selected.position = Vector3.Lerp(start, destination, t);
-                selected.localScale = Vector3.one * (card.Kind == CardKind.Temptation ?
-                    Mathf.Lerp(1f, 1.16f, t) : Mathf.Lerp(1f, 0.18f, t));
-                yield return null;
-            }
-            selected.gameObject.SetActive(false);
-            if (card.Kind == CardKind.Temptation)
-            {
-                View.Fill(root, "Brief impact", new Color(1f, 0.32f, 0.28f, 0.12f), 0, 0, 1, 1).gameObject.AddComponent<ImpactFlash>();
-                if (card.Delay > 0 && session.Day + card.Delay <= session.Deadline)
+                var veil = View.Fill(root, "Cross the horizon", Color.clear, 0, 0, 1, 1);
+                for (float t = 0; t < 1; t += Time.unscaledDeltaTime / 0.32f)
                 {
-                    float x = FutureX(session.Day + card.Delay);
-                    View.Label(root, "A quiet future trace", card.Later.energy < 0 || card.Later.mood < 0 ? "火种" : "余兴", 22,
-                        Palette.Coral, TextAnchor.MiddleCenter, x - 0.06f, 0.85f, x + 0.06f, 0.88f);
+                    veil.color = Color.Lerp(Color.clear, Night, t);
+                    yield return null;
                 }
             }
-            else if (card.Delay > 0)
-            {
-                View.Panel(root, "Seed halo", new Color(0.36f, 0.96f, 0.77f, 0.22f),
-                    targetX - 0.04f, 0.83f, targetX + 0.04f, 0.87f, 30);
-                View.Panel(root, "Seed core", Palette.Mint,
-                    targetX - 0.009f, 0.845f, targetX + 0.009f, 0.854f, 9);
-            }
-            if (card.Kind == CardKind.Temptation)
-            {
-                Haptic();
-            }
-            yield return new WaitForSeconds(0.35f);
             if (session.CompletedRun != null)
             {
                 yield return BossSequence(session.CompletedRun);
@@ -1203,6 +967,10 @@ namespace Horizon
                 TextAnchor.MiddleCenter, 0.05f, 0.86f, 0.95f, 0.94f);
             View.Label(root, "Wallet", "星尘 " + archive.wallet.stardust, 28, Palette.Gold,
                 TextAnchor.MiddleRight, 0.61f, 0.95f, 0.94f, 0.985f);
+            string reflection = FutureProject.Reflection(run.actions);
+            if (reflection.Length > 0)
+                View.Label(root, "Project reflection", reflection, 30, Paper, TextAnchor.MiddleCenter,
+                    0.05f, 0.766f, 0.95f, 0.855f);
             RectTransform panel = View.Panel(root, "Deadline summary", Palette.Panel,
                 0.045f, 0.045f, 0.955f, 0.57f, 38).rectTransform;
             panel.gameObject.AddComponent<PanelEntrance>();

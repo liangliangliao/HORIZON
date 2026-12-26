@@ -27,32 +27,6 @@ namespace Horizon
             View.Label(root, "Master version", "v" + MasterSpecification.Version + "  ·  SEE FARTHER. IMAGINE DEEPER.", 20,
                 Palette.Muted, TextAnchor.MiddleCenter, 0.05f, 0.018f, 0.95f, 0.06f);
         }
-        private void BuildMasterBoard()
-        {
-            if (!session.UsesMasterRules) return;
-            if (session.InExecutionMode)
-            {
-                if (boardHint != null) boardHint.text = "EXECUTION MODE · 决定已锁定，完成下一步执行";
-                View.Button(root, "Resume execution", "决定好了 · 继续执行", () => { executionFromBoard = true; ShowExecution(); },
-                    0.065f, 0.754f, 0.49f, 0.788f, Palette.Mint, Palette.Ink, 22);
-            }
-            if (session.RunNumber >= 2 || session.Day >= 3)
-                View.Button(root, "Master hub", "ME · 想象", ShowMasterHub, 0.52f, 0.877f, 0.725f, 0.911f, Palette.Deep, Palette.Mint, 20);
-            if (CanPrepareMaster && (session.Day >= 3 || session.RunNumber >= 2))
-                View.Button(root, "Prepare with imagination", archive.imagination == null ? "先练一次失败与恢复" : "继续上次失败预演", BeginBoardImagination,
-                    0.52f, 0.754f, 0.945f, 0.788f, Palette.Panel, Palette.Mint, 22);
-            int energy = session.Master.overdriveEnergy;
-            bool overdrive = session.Day <= session.Master.overdriveUntilDay;
-            world.SetInsightState(energy, overdrive);
-            if (overdrive)
-                View.Label(root, "Overdrive insight", "OVERDRIVE · 隐藏来路正在变得清晰", 23, Palette.Gold,
-                    TextAnchor.MiddleCenter, 0.065f, 0.485f, 0.935f, 0.515f);
-            if (session.RunNumber >= 2 && energy > 0)
-            {
-                View.Fill(root, "Overdrive rail", Palette.Deep, 0.065f, 0.49f, 0.935f, 0.495f);
-                View.Fill(root, "Overdrive energy", Palette.Mint, 0.065f, 0.49f, 0.065f + 0.87f * energy / 100f, 0.495f);
-            }
-        }
         private void CloseMasterPage()
         { CancelAIRequest(); if (overlay != null) { overlay.gameObject.SetActive(false); Destroy(overlay.gameObject); overlay = null; } }
         private RectTransform MasterPage(string name, string title, Action back = null)
@@ -84,13 +58,6 @@ namespace Horizon
             if (CanPrepareMaster && session.UsesExpedition)
                 View.Button(overlay, "Choose life route", "人生路线 · 五种不同的选择空间", ShowLifeRoutes, 0.07f, 0.275f, 0.93f, 0.32f, Palette.Deep, Palette.Mint, 24);
         }
-        private void AddDecisionLockButton(RectTransform panel, CardSpec card)
-        {
-            if (!CanPrepareMaster || session.InExecutionMode || !session.CanPlay(card) || session.RunNumber == 1 && session.Day < 3) return;
-            View.Button(panel, "Lock decision", "决定好了 · 锁定并一步步执行", () => {
-                session.LockDecision(card.Id); executionFromBoard = true; PersistMasterAction(); CloseMasterPage(); BuildBoard(); ShowExecution();
-            }, 0.075f, 0.22f, 0.925f, 0.3f, Palette.Deep, Palette.Gold, 26);
-        }
         private void ShowExecution()
         {
             if (!CanPrepareMaster) { ShowMasterUnavailable("行动发动机", "回到正在进行的人生，先读完结果与预测，再准备下一步。"); return; }
@@ -110,7 +77,7 @@ namespace Horizon
                         TextAnchor.MiddleLeft, 0.09f, y, 0.91f, y + 0.052f);
                 }
             }
-            else View.Label(overlay, "Engine invitation", "已经想做，仍然没有开始？\n先选一张行动牌，再把决定锁定。\n之后只处理执行步骤。", 33, Palette.Text,
+            else View.Label(overlay, "Engine invitation", "已经想做，仍然没有开始？\n先想好要做什么，再锁定行动。\n之后只处理执行步骤。", 33, Palette.Text,
                 TextAnchor.MiddleLeft, 0.075f, 0.58f, 0.925f, 0.84f);
             CardSpec locked = session.InExecutionMode ? CardCatalog.FindById(session.Master.decision.cardId) : null;
             string cost = locked == null ? "查看行动条件与来源" : "执行成本 · " + PlayExperience.NowLabel(session.ImmediateEffect(locked)) +
@@ -131,15 +98,14 @@ namespace Horizon
                 View.Button(overlay, "Execute next step", step, () => {
                     if (!CanPrepareMaster) return;
                     if (session.Master.decision.status == DecisionStatus.Ready)
-                    { string id = session.Master.decision.cardId; CloseMasterPage();
-                        HorizonCardDrag drag = cards.FirstOrDefault(pair => pair.Value.Id == id).Key; if (drag != null) CardPlayed(drag); }
+                    { CommitAction(session.Master.decision.cardId); }
                     else { session.ExecuteDecisionStep();
                         while (session.Master.decision.status != DecisionStatus.Ready) session.ExecuteDecisionStep();
                         PersistMasterAction(); ShowExecution(); }
                 }, 0.07f, 0.132f, 0.72f, 0.205f, Palette.Mint, Palette.Ink, 27);
                 View.Button(overlay, "Unlock decision", "解锁", () => { session.UnlockDecision(); PersistMasterAction(); CloseMasterPage(); BuildBoard(); }, 0.745f, 0.132f, 0.93f, 0.205f, Palette.Deep, Palette.Coral, 24);
             }
-            else View.Button(overlay, "Choose to lock", "回到今天 · 选牌并锁定决定", () => { CloseMasterPage(); BuildBoard(); }, 0.07f, 0.132f, 0.93f, 0.205f, Palette.Mint, Palette.Ink, 28);
+            else View.Button(overlay, "Choose to lock", "回到今天 · 锁定你的行动", () => { CloseMasterPage(); BuildBoard(); }, 0.07f, 0.132f, 0.93f, 0.205f, Palette.Mint, Palette.Ink, 28);
             View.RefreshText(overlay);
             if (session.UsesExpedition)
                 View.Button(overlay, "Adjust action environment", "调整环境与念头", ShowEnvironmentChoices, 0.075f, 0.215f, 0.925f, 0.258f, Palette.Deep, Palette.Mint, 24);

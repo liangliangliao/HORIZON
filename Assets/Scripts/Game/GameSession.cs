@@ -6,6 +6,7 @@ namespace Horizon.Game
     [Serializable]
     public sealed class ActionRecord
     {
+        public FutureAim aim;
         public int day;
         public string cardId;
         public string cardName;
@@ -164,6 +165,7 @@ namespace Horizon.Game
     [Serializable]
     public sealed class RunSnapshot
     {
+        public FutureAim aim;
         public MasterRunState master;
         public int rulesVersion;
         public int catalogVersion;
@@ -398,7 +400,14 @@ namespace Horizon.Game
                 // For pre-graph saves which have already arrived at this day.
                 if (SocialUnavailableToday && hand[2].GivesSupport) hand[2] = CardCatalog.SoloRecovery;
                 if (UsesMasterRules) hand = MasterContent.Hand(hand, Day, Master.mode, CatalogVersion, RunNumber, Master.awaitingComeback);
-                return ExpeditionHand(hand);
+                hand = ExpeditionHand(hand);
+                CardSpec continuation = FollowUp;
+                if (continuation != null)
+                {
+                    Array.Resize(ref hand, hand.Length + 1);
+                    hand[hand.Length - 1] = continuation;
+                }
+                return hand;
             }
         }
 
@@ -461,6 +470,7 @@ namespace Horizon.Game
                 DeckSeed = saved.deckSeedRecorded ? saved.deckSeed : saved.worldSeed,
                 Deadline = deadline,
                 Day = saved.day, Energy = saved.energy, Mood = saved.mood,
+                Aim = Enum.IsDefined(typeof(FutureAim), saved.aim) ? saved.aim : FutureAim.Unset,
                 Insight = saved.insight, Relation = saved.relation,
                 Money = saved.money, Ability = saved.ability,
                 SupportActions = saved.supportActions,
@@ -557,7 +567,7 @@ namespace Horizon.Game
                 master = Master?.Copy(),
                 rulesVersion = RulesVersion, catalogVersion = CatalogVersion, worldSeed = WorldSeed,
                 deckSeed = DeckSeed, deckSeedRecorded = true, deadline = Deadline,
-                day = Day, runNumber = RunNumber,
+                day = Day, runNumber = RunNumber, aim = Aim,
                 energy = Energy, mood = Mood, insight = Insight,
                 relation = Relation, money = Money, ability = Ability,
                 supportActions = SupportActions, focusUses = FocusUses,
@@ -770,12 +780,13 @@ namespace Horizon.Game
             CausalNode changedChoice = CausalNodes.FindLast(n => (n.type == CausalNodeKind.Choice ||
                 n.type == CausalNodeKind.Situation || n.type == CausalNodeKind.World) &&
                 n.resolved && n.day == Day && n.replacementId == card.Id);
-            CausalNode origin = AddNode(CausalNodes, changedChoice == null ? null : changedChoice.id,
+            string sourceId = FutureProject.Find(card.Id) != null ? Actions.FindLast(a => a.day == Day - 1)?.nodeId : changedChoice?.id;
+            CausalNode origin = AddNode(CausalNodes, sourceId,
                 CausalNodeKind.Action, Day, card.Name, card.Id, true);
             origin.effect = Difference(before); origin.effectRecorded = true;
             var action = new ActionRecord
             {
-                day = Day, cardId = card.Id, cardName = card.Name, kind = card.Kind,
+                day = Day, aim = Aim, cardId = card.Id, cardName = card.Name, kind = card.Kind,
                 echoDay = card.Delay > 0 ? Day + card.Delay : 0,
                 echoName = card.EchoName, givesSupport = card.GivesSupport,
                 now = immediate, later = card.Later,
@@ -1016,10 +1027,11 @@ namespace Horizon.Game
                     else replay.LockPrediction(new ResourceDelta(prediction.energy, prediction.mood, prediction.insight,
                         prediction.relation, prediction.money, prediction.ability), prediction.dueDay - prediction.sourceDay);
                 }
-                if (day == stopDay && !chooseLast) { replay.ReplayMasterCommands(original, day, true); return replay; }
-                replay.ReplayMasterCommands(original, day);
                 ActionRecord recorded = original.actions[day - 1];
                 if (recorded == null) return null;
+                replay.Aim = recorded.aim;
+                if (day == stopDay && !chooseLast) { replay.ReplayMasterCommands(original, day, true); return replay; }
+                replay.ReplayMasterCommands(original, day);
                 bool explicitChoice = changes.TryGetValue(day, out string desired);
                 if (!explicitChoice) desired = recorded.cardId;
                 if (replay.InExecutionMode && desired != replay.Master.decision.cardId) replay.UnlockDecision();

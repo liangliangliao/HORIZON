@@ -92,11 +92,6 @@ namespace Horizon.Game
             return "D" + due.ToString("00") + (due > deadline ? " · 截止日之后" : " · " + card.Delay + " 天后回来");
         }
 
-        public static string LandingLabel(CardSpec card)
-        {
-            return card.Delay == 0 ? "松手 · 现在恢复" : "松手 · 送入未来";
-        }
-
         public static bool IsDifficult(ResourceDelta delta)
         {
             return delta != null && (delta.energy < 0 || delta.mood < 0 || delta.relation < 0 || delta.money < 0);
@@ -145,19 +140,21 @@ namespace Horizon.Game
         {
             if (session.InExecutionMode) return "决定已锁定 · 点「继续执行」完成下一步，或主动解锁。";
             if (session.NeedsImagination(card)) return "先走完一次失败与恢复的预演，再把未来记忆带回今天。";
-            if (session.Energy + card.Now.energy < 0) return "精力不足，先选一张恢复牌。";
-            if (session.Money + card.Now.money < 0) return "金钱不足，换一个不花钱的行动。";
-            return "此刻的状态无法支持这张牌，试试恢复。";
+            ResourceDelta cost = session.ImmediateEffect(card);
+            if (session.Energy + cost.energy < 0) return "精力不足，先停下来恢复一下。";
+            if (session.Insight + cost.insight < 0) return "专注不足，需要 " + (-cost.insight) + " 点专注。";
+            if (session.Money + cost.money < 0) return "金钱不足，换一个不花钱的行动。";
+            return "今天还做不到这件事，试试恢复。";
         }
 
         public static string GateReason(GameSession session, int gate)
         {
             if (gate == 0) return "能力 " + session.Ability + "/6 · " +
                 (session.CatalogVersion >= 2 ? "成长回声 " + ProductExperience.GrowthEvidence(session) +
-                    "/" + ProductExperience.EvidenceNeeded(session) + "，练习和作品会帮你。" : "成长牌的回声会提高能力。");
+                    "/" + ProductExperience.EvidenceNeeded(session) + "，练习和作品会帮你。" : "成长行动的回声会提高能力。");
             if (gate == 1) return "精力 " + session.Energy + "、心情 " + session.Mood +
                 " · 截止日各需至少 4" + (session.CatalogVersion >= 2 ? "；恢复 " +
-                    ProductExperience.RecoveryEvidence(session) + "/" + ProductExperience.EvidenceNeeded(session) + "。" : "，恢复牌可以帮助你。");
+                    ProductExperience.RecoveryEvidence(session) + "/" + ProductExperience.EvidenceNeeded(session) + "。" : "，休息能帮助恢复。");
             return "支援行动 " + ProductExperience.SupportEvidence(session) + "/" + ProductExperience.EvidenceNeeded(session) + " · 关系 " + session.Relation +
                 "/6 · 金钱 " + session.Money + "/2，朋友与合作会留下支援。";
         }

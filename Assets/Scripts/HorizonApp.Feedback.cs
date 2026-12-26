@@ -9,9 +9,6 @@ namespace Horizon
 {
     public sealed partial class HorizonApp
     {
-        private HorizonCardDrag activeDrag;
-        private bool dropReady;
-
         private void RenderFeedbackReceipt()
         {
             FeedbackRecord receipt = archive.pendingFeedback;
@@ -32,6 +29,8 @@ namespace Horizon
             FeedbackBeat beat = hasBeats ? beats[receipt.page] : null;
             PresentLocalMasterFeedback(); Save();
             bool action = receipt.kind == FeedbackKind.Choice;
+            ActionRecord sourceAction = beat == null ? null : session.Actions.Find(a => a.day == beat.sourceDay && a.cardName == beat.source);
+            string aim = FutureProject.Title(sourceAction?.aim ?? FutureAim.Unset);
             bool difficult = !action && beat != null && PlayExperience.IsDifficult(beat.delta);
             bool quiet = action && beat != null && beat.intent == CardKind.Growth;
             bool chain = !action && beat != null && beat.chainSize >= 3;
@@ -44,7 +43,8 @@ namespace Horizon
                 TextAnchor.MiddleRight, 0.6f, 0.951f, 0.94f, 0.986f);
             View.Panel(root, "Outcome ribbon", new Color(0.015f, 0.045f, 0.065f, 0.92f),
                 0.05f, 0.791f, 0.95f, 0.917f, 28);
-            View.Label(root, "Outcome type", action ? "行动完成 · 今天已记录" : chain ? "因果连锁 · CASCADE ×" + beat.chainSize : difficult ?
+            View.Label(root, "Outcome type", aim.Length > 0 && !chain ? (action ? "我的投射  ·  " : "那天的投射  ·  ") + aim :
+                action ? "行动完成 · 今天已记录" : chain ? "因果连锁 · CASCADE ×" + beat.chainSize : difficult ?
                 "回声抵达 · 现在仍可以调整" : "回声抵达 · 过去正在回应你", 29, accent,
                 TextAnchor.MiddleCenter, 0.085f, 0.861f, 0.915f, 0.903f);
             string origin = beat == null ? "" : "D" + beat.sourceDay.ToString("00") + " · " + beat.source;
@@ -57,11 +57,11 @@ namespace Horizon
             View.Label(root, "Receipt destination", destination, 27, accent,
                 TextAnchor.MiddleCenter, 0.555f, 0.804f, 0.915f, 0.853f);
 
-            RectTransform panel = View.Panel(root, "Readable result", Palette.Panel,
+            RectTransform panel = View.Panel(root, "Readable result", Slate,
                 0.05f, 0.048f, 0.95f, 0.537f, 38).rectTransform;
             panel.gameObject.AddComponent<PanelEntrance>();
             View.Label(panel, "Result title", beat == null ? receipt.title :
-                action ? "「" + beat.title + "」已开始" : beat.title, 42, Palette.Text,
+                action ? "今天，我做了「" + beat.title + "」" : beat.title, 42, Paper,
                 TextAnchor.MiddleLeft, 0.065f, 0.797f, 0.935f, 0.948f);
             View.Label(panel, "Result timing", action ? "今天已经发生的变化" : "这次回声带来的实际变化", 24,
                 Palette.Muted, TextAnchor.MiddleLeft, 0.065f, 0.735f, 0.935f, 0.798f);
@@ -69,7 +69,10 @@ namespace Horizon
             else
             {
                 DrawReceiptChanges(panel, beat.delta, newPage);
-                View.Label(panel, "Result explanation", beat.meaning, 27, Palette.Text,
+                string meaning = beat.meaning;
+                if (action && aim.Length > 0)
+                    meaning = FutureProject.Trace(sourceAction.aim, CardCatalog.FindById(sourceAction.cardId), sourceAction.day == session.Deadline) + "\n" + meaning;
+                View.Label(panel, "Result explanation", meaning, 29, Paper,
                     TextAnchor.UpperLeft, 0.065f, 0.287f, 0.935f, 0.441f);
             }
             int pageStars = beat != null && beat.stardust > 0 ? beat.stardust : receipt.stardust;
@@ -78,15 +81,15 @@ namespace Horizon
             bool more = hasBeats && receipt.page < beats.Count - 1;
             string next = more ? "下一条回声  " + (receipt.page + 2) + " / " + beats.Count : action ?
                 session.NeedsStation ? "走进未来站" : "前往第 " + (receipt.day + 1) + " 天" :
-                session.CanPredict ? "试着预测三天后" : "回到今天，选一张牌";
+                session.CanPredict ? "试着预测三天后" : "回到今天，决定下一步";
             View.Label(panel, "Hold result", receipt.preparedGates != 0 ? PreparedGateText(receipt.preparedGates) : hasBeats && beats.Count > 1 ?
                 "回声 " + (receipt.page + 1) + " / " + beats.Count + " · 看完这一条再继续" :
                 !action && beat != null && beat.sourceDay > 0 && !archive.journey.Knows(LifeLesson.Returns) ?
-                "行为会回来。这次变化，来自你之前亲手选的牌。" :
-                difficult ? "未来还没写完。下一张牌，仍然由你决定。" : "这份变化会留下。看完，再继续。", 23, Palette.Muted,
+                "行为会回来。这次变化，来自你之前的行动。" :
+                difficult ? "未来还没写完。下一步，仍然由你决定。" : "这份变化会留下。看完，再继续。", 23, Palette.Muted,
                 TextAnchor.MiddleCenter, 0.065f, 0.145f, 0.935f, 0.205f);
             Button nextButton = View.Button(panel, "Continue result", next, ContinueFeedback,
-                0.065f, 0.032f, 0.935f, 0.142f, Palette.Mint, Palette.Ink, 31);
+                0.065f, 0.032f, 0.935f, 0.142f, Amber, Night, 33);
             busy = true;
             nextButton.interactable = false;
             StartCoroutine(EnableReceipt(nextButton, viewGeneration));
@@ -174,7 +177,7 @@ namespace Horizon
             if (VisualPreferences.ReducedMotion) return;
             RectTransform rect = View.Rect(parent, "Feedback ripple",
                 center.x - 0.1f, center.y - 0.056f, center.x + 0.1f, center.y + 0.056f);
-            var ring = rect.gameObject.AddComponent<DropRingGraphic>();
+            var ring = rect.gameObject.AddComponent<FeedbackRingGraphic>();
             ring.color = new Color(color.r, color.g, color.b, 0.72f);
             ring.Thickness = 4; ring.raycastTarget = false;
             rect.gameObject.AddComponent<FeedbackRipple>();

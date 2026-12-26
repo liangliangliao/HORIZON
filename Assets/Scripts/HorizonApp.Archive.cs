@@ -33,14 +33,14 @@ namespace Horizon
             for (int i = 0; i < choices.Length; i++)
             {
                 CardSpec card = choices[i];
-                float y = 0.609f - i * 0.084f;
+                float y = 0.609f - i * (choices.Length == 4 ? 0.062f : 0.084f);
                 View.Button(overlay, "Branch choice " + card.Id, card.Name + (selected == card.Id ? " · 当前选择" : ""), () =>
                 {
                     // Later custom choices may no longer exist after changing an earlier day.
                     foreach (int later in branchChoices.Keys.Where(d => d >= day).ToArray()) branchChoices.Remove(later);
                     if (card.Id != original.actions[day - 1].cardId) branchChoices[day] = card.Id;
                     ShowBranchPlanner(original, day);
-                }, 0.07f, y, 0.93f, y + 0.072f, Palette.Panel,
+                }, 0.07f, y, 0.93f, y + (choices.Length == 4 ? 0.057f : 0.072f), Palette.Panel,
                     selected == card.Id ? Palette.Mint : Palette.Text, 28);
             }
             RunRecord alternate = GameSession.ReplayChoices(original, branchChoices);
@@ -52,7 +52,7 @@ namespace Horizon
                 " · 精力 " + original.finalEnergy + " → " + alternate.finalEnergy +
                 " · 心情 " + original.finalMood + " → " + alternate.finalMood;
             View.Label(overlay, "Branch result", outcome, 27, Palette.Text,
-                TextAnchor.MiddleCenter, 0.075f, 0.254f, 0.925f, 0.433f);
+                TextAnchor.MiddleCenter, 0.075f, 0.254f, 0.925f, choices.Length == 4 ? 0.42f : 0.433f);
             int automaticChanges = alternate == null ? 0 : alternate.actions.Count(a =>
                 !branchChoices.ContainsKey(a.day) && a.cardId != original.actions[a.day - 1].cardId);
             View.Label(overlay, "Branch assumption", "你改变了 " + branchChoices.Count + " 天" +
@@ -163,7 +163,13 @@ namespace Horizon
             RunRecord sourceRun = archive.runs.Find(r => r.actions == actions);
             int deadline = sourceRun != null ? GameSession.RunLength(sourceRun) : session != null && session.Actions == actions ? session.Deadline : 12;
             string description = action.actualNowRecorded ? "当时实际变化\n" + PlayExperience.NowLabel(action.actualNow) :
-                "行动牌的效果\n" + PlayExperience.NowLabel(action.now);
+                "行动的效果\n" + PlayExperience.NowLabel(action.now);
+            if (action.aim != FutureAim.Unset)
+            {
+                description = "那时，" + FutureProject.Title(action.aim) + "。\n我做了「" + action.cardName + "」。\n\n" + description;
+                if (FutureProject.Find(action.cardId) != null)
+                    description += "\n" + FutureProject.Trace(action.aim, CardCatalog.FindById(action.cardId), false);
+            }
             if (action.echoDay > 0)
                 description += "\n\nD" + action.echoDay + (action.echoed ? " · 回声已经回来\n" + action.echoName +
                     "\n" + PlayExperience.NowLabel(action.actualLaterRecorded ? action.actualLater : action.later) :

@@ -78,26 +78,18 @@ namespace Horizon.Tests
         }
 
         [Test]
-        public void DropAcceptanceMatchesTheVisibleEllipseIncludingItsEdges()
+        public void TheLandscapeIsAnImportedTextureAndOldLivesHaveNoInventedAim()
         {
-            var go = new GameObject("Drop ring", typeof(RectTransform));
-            try
-            {
-                var rect = (RectTransform)go.transform;
-                rect.position = new Vector3(400, 600, 0);
-                rect.sizeDelta = new Vector2(300, 120);
-                Assert.IsTrue(DropTarget.Contains(rect, new Vector2(400, 600)));
-                Assert.IsTrue(DropTarget.Contains(rect, new Vector2(550, 600)));
-                Assert.IsFalse(DropTarget.Contains(rect, new Vector2(551, 600)));
-                Assert.IsFalse(DropTarget.Contains(rect, new Vector2(540, 650)));
-                go.SetActive(false);
-                Assert.IsFalse(DropTarget.Contains(rect, new Vector2(400, 600)));
-            }
-            finally { Object.DestroyImmediate(go); }
+            var landscape = Resources.Load<Texture2D>("FutureValley");
+            Assert.IsNotNull(landscape);
+            Assert.Greater(landscape.width, 800);
+            Assert.AreEqual(landscape.width, landscape.height);
+            var action = JsonUtility.FromJson<ActionRecord>("{\"day\":1,\"cardId\":\"practice\"}");
+            Assert.AreEqual("", FutureProject.Title(action.aim));
         }
 
         [Test]
-        public void CardDatesStayFixedAndExplainEchoesBeyondTheDeadline()
+        public void ActionDatesStayFixedAndExplainEchoesBeyondTheDeadline()
         {
             CardSpec practice = CardCatalog.FindById("practice");
             Assert.That(PlayExperience.FutureLabel(practice, 1), Does.Contain("第 4 天"));

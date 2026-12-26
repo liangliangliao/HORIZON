@@ -140,7 +140,6 @@ namespace Horizon.UI
             if (memoryGroup != null) memoryGroup.gameObject.SetActive(false);
             if (rareGroup != null) rareGroup.gameObject.SetActive(false);
             station = false;
-            Aim(false, false, CardKind.Growth);
             WorldCamera.rect = new Rect(0, 0.43f, 1, 0.49f);
             cameraPosition = new Vector3(3.8f, 3.3f, -7.4f);
             cameraLook = new Vector3(0, 2.1f, 1.35f);
@@ -167,7 +166,6 @@ namespace Horizon.UI
         {
             EndCausalPresentation();
             station = true;
-            Aim(false,false,CardKind.Growth);
             rareActive = false;
             if (rareGroup != null) rareGroup.gameObject.SetActive(false);
             Focus(false);
@@ -190,7 +188,6 @@ namespace Horizon.UI
         public void ShowDeadline()
         {
             station = false;
-            Aim(false,false,CardKind.Growth);
             WorldCamera.rect = new Rect(0, 0.39f, 1, 0.51f);
             cameraPosition = new Vector3(4.5f, 3.8f, -9.5f);
             cameraLook = new Vector3(0, 1.2f, 3);

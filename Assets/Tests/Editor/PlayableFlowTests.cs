@@ -352,7 +352,7 @@ namespace Horizon.Tests
             yield return new ExitPlayMode();
         }
 
-        // Runs the actual MonoBehaviours, uGUI buttons, card drag handlers and save
+        // Runs the actual MonoBehaviours, uGUI projection and action buttons and save
         // path. Screenshots are rendered by Unity, not reconstructed from HTML.
         [UnityTest]
         public IEnumerator PortraitFlowKeepsResultsAndProducesRealRenderPreviews()
@@ -372,30 +372,14 @@ namespace Horizon.Tests
             yield return Capture(app, "01-board");
             yield return new WaitForSecondsRealtime(0.3f);
             GameSession session = Get<GameSession>(app, "session");
-            HorizonCardDrag growth = FindCard(app, session.Hand[1].Id);
-            var pointer = new PointerEventData(EventSystem.current);
-            Vector2 cardOrigin = growth.transform.position;
-            pointer.pressPosition = cardOrigin;
-            pointer.position = cardOrigin;
-            growth.OnPointerDown(pointer);
-            growth.OnBeginDrag(pointer);
-            pointer.position = new Vector2(0, 0);
-            growth.OnDrag(pointer);
-            growth.OnEndDrag(pointer);
-            yield return new WaitForSecondsRealtime(0.4f);
+            ButtonNamed(app, "Aim Create").onClick.Invoke();
+            OpenAction(app, session.Hand[1].Id);
+            Call(app, "HandleBack");
             yield return null;
-            Assert.IsFalse(session.HasChosen, "Releasing outside the ring must not use a card.");
-            Assert.Less(Vector2.Distance(cardOrigin, growth.transform.position), 1);
+            Assert.IsFalse(session.HasChosen, "Returning from an inspection must preserve the day.");
             Assert.AreEqual(6, session.Energy);
-
-            RectTransform target = Get<RectTransform>(app, "destinationBeacon");
-            pointer.pressPosition = growth.transform.position;
-            pointer.position = pointer.pressPosition;
-            growth.OnPointerDown(pointer);
-            growth.OnBeginDrag(pointer);
-            pointer.position = target.TransformPoint(target.rect.center);
-            growth.OnDrag(pointer);
-            growth.OnEndDrag(pointer);
+            OpenAction(app, session.Hand[1].Id);
+            ButtonNamed(app, "Act now").onClick.Invoke();
             yield return new WaitForSecondsRealtime(1);
             ArchiveData archive = Get<ArchiveData>(app, "archive");
             Assert.AreEqual(FeedbackKind.Choice, archive.pendingFeedback.kind);
@@ -422,9 +406,9 @@ namespace Horizon.Tests
 
             for (int day = 2; day <= 3; day++)
             {
-                FindCard(app, session.Hand[2].Id).OnPointerClick(new PointerEventData(EventSystem.current));
+                OpenAction(app, session.Hand[2].Id);
                 Assert.IsNotNull(Get<RectTransform>(app, "overlay"));
-                ButtonNamed(app, "Use card").onClick.Invoke();
+                ButtonNamed(app, "Act now").onClick.Invoke();
                 yield return new WaitForSecondsRealtime(1);
                 yield return WaitForInput(app);
                 Assert.AreEqual(FeedbackKind.Choice, archive.pendingFeedback.kind);
@@ -455,8 +439,8 @@ namespace Horizon.Tests
             ButtonNamed(app, "Skip prediction").onClick.Invoke();
             yield return new WaitForSecondsRealtime(0.4f);
             Assert.IsFalse(session.CanPredict);
-            FindCard(app, session.Hand[2].Id).OnPointerClick(new PointerEventData(EventSystem.current));
-            ButtonNamed(app, "Use card").onClick.Invoke();
+            OpenAction(app, session.Hand[2].Id);
+            ButtonNamed(app, "Act now").onClick.Invoke();
             yield return new WaitForSecondsRealtime(1);
             ButtonNamed(app, "Continue result").onClick.Invoke();
             yield return new WaitForSecondsRealtime(1.2f);
@@ -484,7 +468,7 @@ namespace Horizon.Tests
             Assert.IsTrue(session.StationVisited);
 
             // Existing rules tests cover days 5–11. Drive their rules quickly,
-            // then use the real final card UI to verify the deadline route.
+            // then use the real final action UI to verify the deadline route.
             while (session.Day < 12)
             {
                 if (session.HasPredictionReview) session.MarkPredictionReviewed();
@@ -493,8 +477,8 @@ namespace Horizon.Tests
             }
             Call(app, "BuildBoard");
             yield return new WaitForSecondsRealtime(0.5f);
-            FindCard(app, session.Hand[2].Id).OnPointerClick(new PointerEventData(EventSystem.current));
-            ButtonNamed(app, "Use card").onClick.Invoke();
+            OpenAction(app, session.Hand[2].Id);
+            ButtonNamed(app, "Act now").onClick.Invoke();
             yield return new WaitForSecondsRealtime(3);
             Assert.AreEqual(1, archive.runs.Count);
             Assert.IsNull(archive.active);
@@ -752,8 +736,8 @@ namespace Horizon.Tests
                 if (s.HasPredictionReview) { ButtonNamed(app, "Continue").onClick.Invoke(); yield return null; continue; }
                 if (s.CanPredict) { ButtonNamed(app, "Skip prediction").onClick.Invoke(); yield return null; continue; }
                 Assert.IsFalse(s.HasChosen); Assert.Less(guard++, 19);
-                Call(app, "CardTapped", FindCard(app, s.Hand[2].Id)); yield return null;
-                ButtonNamed(app, "Use card").onClick.Invoke(); yield return null;
+                OpenAction(app, s.Hand[2].Id); yield return null;
+                ButtonNamed(app, "Act now").onClick.Invoke(); yield return null;
             }
             Assert.AreEqual(30, s.CompletedRun.actions.Count); Assert.AreEqual(1, a.runs.Count); Assert.IsNull(a.active);
             CollectionAssert.AreEqual(new[] { 4, 12, 14, 21, 28 }, s.StationDays);
@@ -824,12 +808,10 @@ namespace Horizon.Tests
             yield return null;
         }
 
-        private static HorizonCardDrag FindCard(HorizonApp app, string name)
+        private static void OpenAction(HorizonApp app, string id)
         {
-            foreach (HorizonCardDrag card in Get<RectTransform>(app, "root").GetComponentsInChildren<HorizonCardDrag>())
-                if (card.name == name) return card;
-            Assert.Fail("Missing card " + name);
-            return null;
+            if (Get<GameSession>(app, "session").Aim == FutureAim.Unset) ButtonNamed(app, "Aim Create").onClick.Invoke();
+            ButtonNamed(app, "Action " + id).onClick.Invoke();
         }
         private static Button ButtonNamed(HorizonApp app, string name)
         {

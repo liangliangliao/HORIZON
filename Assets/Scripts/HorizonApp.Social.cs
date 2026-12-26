@@ -33,7 +33,7 @@ namespace Horizon
             social = social ?? new SharedConnection();
             if (social.life != null && social.life.runNumber == 0) social.life = null;
             MasterPage("Online parallel lives", "同一个今天，两条人生", ShowModes);
-            View.Label(overlay, "Online common start", "邀请一个人，从相同起点各自生活。\n只共享卡牌、资源和主动留下的经验。", 31, Palette.Text, TextAnchor.MiddleLeft, 0.075f, 0.70f, 0.925f, 0.845f);
+            View.Label(overlay, "Online common start", "邀请一个人，从相同起点各自生活。\n只共享行动、资源和主动留下的经验。", 31, Palette.Text, TextAnchor.MiddleLeft, 0.075f, 0.70f, 0.925f, 0.845f);
             MasterInput("Social endpoint", social.endpoint ?? "", value => social.endpoint = value, 0.605f, 500);
             View.Label(overlay, "Social endpoint label", "在线服务 HTTPS 地址", 23, Palette.Muted, TextAnchor.MiddleLeft, 0.075f, 0.662f, 0.925f, 0.70f);
             MasterInput("Social name", social.name, value => social.name = AIText.Bound(value, 30), 0.505f, 30);

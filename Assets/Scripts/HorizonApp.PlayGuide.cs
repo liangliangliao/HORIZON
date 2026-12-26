@@ -16,7 +16,7 @@ namespace Horizon
         {
             if (onboarding)
             { archive.playGuide.run = session.RunNumber; archive.playGuide.page = page; Save(); }
-            MasterPage("First life guide", page == 0 ? "用 " + session.Deadline + " 天，走向一个未来" : "一张牌，有两个时间", () => FinishPlayGuide(onboarding));
+            MasterPage("First life guide", page == 0 ? "用 " + session.Deadline + " 天，走向一个未来" : "一次行动，两个时间", () => FinishPlayGuide(onboarding));
             View.Label(overlay, "Guide progress", (page + 1) + " / 2  ·  每天只选择一个行动", 27, Palette.Gold,
                 TextAnchor.MiddleLeft, 0.075f, 0.79f, 0.925f, 0.85f);
             if (page == 0)
@@ -39,15 +39,15 @@ namespace Horizon
             else
             {
                 CardSpec sample = session.Hand.FirstOrDefault(c => c.Kind == CardKind.Growth) ?? session.Hand[0];
-                View.Label(overlay, "Guide sample card", "例如「" + sample.Name + "」", 39, Palette.Text,
+                View.Label(overlay, "Guide sample action", "例如「" + sample.Name + "」", 39, Palette.Text,
                     TextAnchor.MiddleLeft, 0.075f, 0.68f, 0.925f, 0.78f);
                 View.Label(overlay, "Guide now", "今天 · 付出与得到\n" + PlayExperience.NowLabel(session.ImmediateEffect(sample)), 33, Palette.Mint,
                     TextAnchor.MiddleLeft, 0.075f, 0.54f, 0.925f, 0.675f);
                 View.Label(overlay, "Guide future", "第 " + (session.Day + sample.Delay) + " 天 · 行动回来\n" + PlayExperience.FutureMeaning(sample), 33, Palette.Gold,
                     TextAnchor.MiddleLeft, 0.075f, 0.39f, 0.925f, 0.53f);
-                View.Label(overlay, "Guide control", "点牌：先看清，再选择。\n拖牌：向上送进金色圈，松手行动。\n做完一天后，过去的回声会自己抵达。", 28, Palette.Text,
+                View.Label(overlay, "Guide control", "先定一个方向，点行动查看代价。\n点下金色的行动按钮才会用掉今天。\n昨天留下的机会只在今天开放。", 28, Palette.Text,
                     TextAnchor.MiddleLeft, 0.075f, 0.225f, 0.925f, 0.38f);
-                View.Button(overlay, "Guide start", "回到今天 · 亲自选一张", () => FinishPlayGuide(onboarding),
+                View.Button(overlay, "Guide start", "回到今天 · 迈出一步", () => FinishPlayGuide(onboarding),
                     0.075f, 0.125f, 0.925f, 0.2f, Palette.Mint, Palette.Ink, 30);
             }
             View.RefreshText(overlay);
@@ -59,19 +59,6 @@ namespace Horizon
             CloseMasterPage(); BuildBoard();
         }
 
-        private void BuildDailyGuide()
-        {
-            var panel = View.Panel(root, "Daily direction", new Color(0.014f, 0.046f, 0.068f, 0.88f),
-                0.055f, 0.445f, 0.945f, 0.52f, 25).rectTransform;
-            string message = session.ChapterNextStep ?? (session.Day == 1 ? session.Deadline + "天后，展示你学到的东西。\n今天先选一个行动。" :
-                session.SocialUnavailableToday ? "状态影响了邀约；恢复能重新打开选择。" :
-                session.Master?.awaitingComeback == true ? "受挫并未结束人生。恢复或再试一次，由你选择。" :
-                session.Situation ?? PlayGuide.Today(session));
-            View.Label(panel, "Today's direction", message, 33, Palette.Text,
-                TextAnchor.MiddleLeft, 0.04f, 0.05f, 0.80f, 0.95f);
-            View.Button(panel, "How to play", "帮助", ShowPlayOptions, 0.82f, 0.15f, 0.97f, 0.85f, Palette.Panel, Palette.Muted, 27);
-        }
-
         private void ShowFutureSchedule()
         {
             if (busy) return;
@@ -79,10 +66,10 @@ namespace Horizon
             int pages = Math.Max(1, (echoes.Count + 3) / 4);
             schedulePage = Mathf.Clamp(schedulePage, 0, pages - 1);
             MasterPage("Future schedule", "今天安排的未来", CloseMasterPage);
-            View.Label(overlay, "Schedule explanation", "行动已经发生，回声还在路上。\n抵达日来自你选过的牌；更深的影响随视野逐渐显现。", 28, Palette.Text,
+            View.Label(overlay, "Schedule explanation", "行动已经发生，回声还在路上。\n回声来自过去的行动，更深的影响会逐渐显现。", 28, Palette.Text,
                 TextAnchor.MiddleLeft, 0.075f, 0.725f, 0.925f, 0.855f);
             if (echoes.Count == 0)
-                View.Label(overlay, "Empty schedule", "还没有在途的行动回声。\n点开一张牌，看看它准备去哪一天。", 34, Palette.Muted,
+                View.Label(overlay, "Empty schedule", "还没有在途的行动回声。\n点开今天的行动，看看它会在哪天回来。", 34, Palette.Muted,
                     TextAnchor.MiddleCenter, 0.075f, 0.39f, 0.925f, 0.64f);
             for (int i = schedulePage * 4; i < Math.Min(echoes.Count, (schedulePage + 1) * 4); i++)
             {
@@ -130,8 +117,8 @@ namespace Horizon
             { archive.playGuide.imagineFromBoard = false; archive.playGuide.preparedCardId = null; Save(); }
             CloseMasterPage(); BuildBoard();
             if (overlay != null || busy || session.InExecutionMode) return;
-            HorizonCardDrag drag = cards.FirstOrDefault(pair => pair.Value.Id == cardId).Key;
-            if (drag != null) CardTapped(drag);
+            CardSpec prepared = session.Hand.FirstOrDefault(c => c.Id == cardId);
+            if (prepared != null && session.Aim != FutureAim.Unset) InspectAction(prepared);
         }
     }
 }

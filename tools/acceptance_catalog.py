@@ -8,7 +8,8 @@ from pathlib import Path
 
 ALIASES = {
  'life': ['WideChoicesGroupedEchoesAndPreparationCanCompleteAnActualLife'],
- 'touch': ['PhoneCardIsRaycastableAndDragThroughEventSystemPlaysExactlyOnce'],
+ 'touch': ['PhoneProjectionAndActionThroughEventSystemCommitExactlyOnce'],
+ 'project': ['ProjectingAndRevisingDoesNotPlaySpendOrDeal', 'AskingForAdviceInTheSameSituationCanLeadToDifferentTomorrows'],
  'ui': ['ExpeditionChoicesKnowledgeThoughtAndNarrativeArePlayableOnPhone'],
  'boss': ['EveryBossCanBePreparedRecoveredAndActuallyReached'],
  'story': ['StoryChallengeConnects'],
@@ -195,9 +196,9 @@ chapter(35,'十种行为状态 Boss',G+'StoryChapter.cs,'+G+'ExpeditionSystems.c
  '十种挑战均完成三个起点、保存后继续与真实因果追溯|boss,story')
 chapter(36,'人生可能性地图与路线取舍',G+'GameSession.Expedition.cs,'+A+'HorizonApp.Expedition.cs',
  'Today 向成长/关系/赚钱/恢复/探索路线选择|route,ui','同时只构筑一条主要路线，切换有代价|route',
- '路线改变后续手牌并进入因果图|route,replay','路线空间、互斥窗口与可移动关卡|route,ui|0.5|目前为路线选择与时间图，尚非完整可自由移动的可能性关卡')
+ '路线改变后续行动选项并进入因果图|route,replay','路线空间、互斥窗口与可移动关卡|route,ui|0.5|目前为路线选择与时间图，尚非完整可自由移动的可能性关卡')
 chapter(37,'Opportunity Window',G+'GameSession.Master.cs',
- '机会具有开放日和过期日|momentum','接住窗口会改变实际手牌/成本并留下来源|momentum,replay',
+ '机会具有开放日和过期日|momentum','接住窗口会改变实际行动选项/成本并留下来源|momentum,replay',
  '跨日等待使机会消失，不能无限以后再说|momentum','岗位/会议/考试/关系等多种持续窗口内容|boss|0.5|已有作品、合作、支持与Boss窗口，内容类型和多日窗口仍有限')
 chapter(38,'Momentum',G+'GameSession.Expedition.cs',
  '成熟动机窗口降低即时行动成本|momentum','过度准备与重比使势头消退|momentum',
@@ -210,8 +211,8 @@ chapter(40,'AI 六类内容个性化与公平边界',G+'OnlineAI.cs,'+A+'Horizon
  'DeepSeek / Azure / Foundry / Responses 协议与错误回退|azure,aiui',
  'Quest/NPC/FutureSelf/Pattern/Imagine/知识转行动接入|role,ui','内容白名单不改变资源、核心因果、概率或胜负|role,no_power',
  '本人Azure/DeepSeek资源端到端真实连接||0|无用户API密钥，当前验证为实际客户端加模拟服务商')
-chapter(41,'手机竖屏与时间空间手势',A+'HorizonApp.Playability.cs,'+U+'HorizonVisuals.cs',
- '上方未来、中间现在、下方行为牌|first,touch','有厚度倒角的立体手牌，真实EventSystem触摸拖入未来|touch',
+chapter(41,'手机竖屏与时间空间手势',A+'HorizonApp.Projection.cs,'+G+'FutureProject.cs,'+U+'ValleyGraphic.cs',
+ '上方投射、中间处境、下方今日行动|first,touch,project','真实EventSystem点按投射、改写、取消与单次行动|touch',
  '刺激/成长/恢复/关系有不同反馈空间语言|life,ui','Android真机触控、文字、帧率和耗电||0|本次尚无真机执行证据')
 chapter(42,'十类专属动效',U+'MasterSpectacleGraphic.cs,'+U+'HorizonWorld3D.Master.cs',
  'Echo/Cascade/Overdrive/Victory/Breakthrough各有表现|ui,cascade,overdrive',

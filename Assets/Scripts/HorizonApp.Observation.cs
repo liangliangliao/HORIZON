@@ -73,33 +73,27 @@ namespace Horizon
             }
         }
 
-        private void DrawResourceOrbits()
+        private void DrawResourceOrbits(float bottom)
         {
             resourceNumbers.Clear(); resourceValues.Clear();
-            int[] values = session.RunNumber == 1 && session.Deadline == 12 ? new[] { session.Energy, session.Mood, session.Ability } :
-                new[] { session.Energy, session.Mood, session.Insight, session.Relation, session.Money, session.Ability };
-            string[] names = session.RunNumber == 1 && session.Deadline == 12 ? new[] { "精力", "心情", "能力" } :
-                new[] { "精力", "心情", "专注", "关系", "金钱", "能力" };
-            View.Label(root, "State heading", "此刻的你", 22, Palette.Muted, TextAnchor.MiddleLeft,
-                0.06f, 0.416f, 0.5f, 0.443f);
-            View.Button(root, "All resources", "全部状态", ShowGoal, 0.73f, 0.417f, 0.94f, 0.442f,
-                Palette.Panel, Palette.Muted, 20);
-            Image stateHit = View.Fill(root, "Hold current state", Color.clear, 0.05f, 0.354f, 0.95f, 0.413f, true);
+            int[] values = { session.Energy, session.Mood, session.Insight, session.Relation, session.Money, session.Ability };
+            string[] names = { "精力", "心情", "专注", "关系", "金钱", "能力" };
+            var strip = View.Rect(root, "Current state", 0.042f, bottom, 0.958f, 0.486f);
+            Image stateHit = View.Fill(strip, "Hold current state", Color.clear, 0, 0, 1, 1, true);
             FutureHold hold = stateHit.gameObject.AddComponent<FutureHold>();
             hold.Activated = () => RevealResourceNumbers(true);
             hold.Released = () => RevealResourceNumbers(false);
             for (int i = 0; i < values.Length; i++)
             {
-                float width = 0.88f / values.Length, x = 0.06f + i * width;
-                View.Panel(root, "State glass", new Color(0.025f, 0.07f, 0.105f, 0.85f), x, 0.354f, x + width - 0.01f, 0.411f, 16);
-                ResourceOrbitGraphic orbit = View.Rect(root, "Resource orbit " + names[i], x + 0.012f, 0.367f,
-                    x + 0.064f, 0.398f).gameObject.AddComponent<ResourceOrbitGraphic>();
-                orbit.Value = values[i]; orbit.color = values[i] <= 2 ? Palette.Coral : Palette.Mint; orbit.raycastTarget = false;
-                View.Label(root, "Resource name", names[i], values.Length == 3 ? 31 : 25,
-                    Palette.Text, TextAnchor.MiddleCenter, x + 0.064f, 0.382f, x + width - 0.018f, 0.407f);
-                resourceNumbers.Add(View.Label(root, "Resource number", values[i] + "/10", 29,
-                    values[i] <= 2 ? Palette.Coral : Palette.Muted, TextAnchor.MiddleCenter,
-                    x + 0.064f, 0.356f, x + width - 0.018f, 0.383f));
+                float x = i / 6f;
+                Color accent = values[i] <= 2 ? Peach : Palette.Mint;
+                var stat = View.Rect(strip, names[i], x, 0, x + 1f / 6, 1);
+                var orbit = View.Rect(stat, "Resource orbit " + names[i], 0.12f, 0.528f, 0.36f, 0.89f)
+                    .gameObject.AddComponent<ResourceOrbitGraphic>();
+                orbit.Value = values[i]; orbit.color = accent; orbit.raycastTarget = false;
+                View.Label(stat, "Resource name", names[i], 30, Mist, TextAnchor.MiddleLeft, 0.42f, 0.51f, 0.97f, 0.91f);
+                resourceNumbers.Add(View.Label(stat, "Resource number", values[i] + "/10", 33,
+                    values[i] <= 2 ? Peach : Paper, TextAnchor.MiddleCenter, 0, 0.07f, 1, 0.50f));
                 resourceValues.Add(values[i]);
             }
         }
@@ -107,7 +101,12 @@ namespace Horizon
         private void RevealResourceNumbers(bool reveal)
         {
             for (int i = 0; i < resourceNumbers.Count; i++)
-                if (resourceNumbers[i] != null) resourceNumbers[i].text = resourceValues[i] + "/10";
+            {
+                Text number = resourceNumbers[i];
+                if (number == null) continue;
+                number.resizeTextMaxSize = reveal ? 42 : 33;
+                number.color = resourceValues[i] <= 2 ? Peach : reveal ? Amber : Paper;
+            }
         }
 
         private void ShowPredictionWhy()

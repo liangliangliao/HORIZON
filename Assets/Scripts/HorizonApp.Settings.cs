@@ -82,7 +82,7 @@ namespace Horizon
 
         private void ShowSettings()
         {
-            if (busy || overlay != null || activeDrag != null) return;
+            if (busy || overlay != null) return;
             settingsVisible = true; SetPaused(true); PersistLiveLife(); RenderSettings();
         }
 
@@ -106,7 +106,7 @@ namespace Horizon
             PlayerPreferences p = archive.preferences;
             SettingRow(0, "声音", "行动与回声的提示音", p.sound, () => p.sound = !p.sound);
             SettingRow(1, "环境音乐", "安静的地平线与未来站", p.ambience, () => p.ambience = !p.ambience);
-            SettingRow(2, "震动", "接住卡牌、回声抵达时的触感", p.haptics, () => p.haptics = !p.haptics);
+            SettingRow(2, "震动", "行动和回声抵达时的触感", p.haptics, () => p.haptics = !p.haptics);
             SettingRow(3, "减弱动效", "关闭闪屏与镜头抖动，减少粒子", p.reducedMotion, () => p.reducedMotion = !p.reducedMotion);
             SettingRow(4, "省电画质", "30帧，关闭光晕与实时阴影", p.batterySaver, () => p.batterySaver = !p.batterySaver);
             View.Button(overlay, "Life backups", "备份 / 导入人生", RenderBackupTools,

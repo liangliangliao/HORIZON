@@ -61,7 +61,7 @@ namespace Horizon.Game
                 branch.Relation, branch.Money, branch.Ability);
             moment.description = "另一个你，在 D" + life.Day + " 选了「" + choice.Name + "」。\n随后每天先照顾自己，走到了 D" + target +
                 " 夜。\n精力 " + branch.Energy + " · 心情 " + branch.Mood + " · 能力 " + branch.Ability +
-                "\n\n这是从今天出发的一条可能分支。\n你自己的下一张牌，仍然在手里。";
+                "\n\n这是从今天出发的一条可能分支。\n你仍然可以选择接下来怎么走。";
         }
 
         public static bool VerifyRareFuture(RareMoment moment, GameSession life)

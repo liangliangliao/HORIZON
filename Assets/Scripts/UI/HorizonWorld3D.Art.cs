@@ -11,14 +11,10 @@ namespace Horizon.UI
         private Mesh softBlock, leafMesh, coatMesh;
         private readonly List<Mesh> sculptures = new List<Mesh>();
         private Material ivory, wood, foliage, warmLight, portalLight, contactShadow;
-        private Transform receivingHalo;
         private HorizonBloom bloom;
-        private Color sceneAccent = Palette.Mint;
-        private MaterialPropertyBlock aimProperties;
 
         private void InitializeArt()
         {
-            aimProperties = new MaterialPropertyBlock();
             softBlock = Own(HorizonSculpt.SoftBlock());
             leafMesh = Own(HorizonSculpt.Leaf());
             coatMesh = Own(HorizonSculpt.Profile("Traveller tailored coat", new[] {
@@ -97,9 +93,6 @@ namespace Horizon.UI
             for (int i = 0; i < 3; i++)
                 Plant(environment, new Vector3(-3.8f + i * 3.8f,0,4.4f + i % 2), 0.7f + i * 0.1f);
             GroundContact(transform, new Vector3(-0.7f,0,0), new Vector2(1.4f,1));
-            receivingHalo = Group("Responsive receiving light");
-            Ring(receivingHalo, "Aim ring", new Vector3(0,0.06f,1), 1.15f, portalLight, false);
-            receivingHalo.gameObject.SetActive(false);
         }
 
         private void Plant(Transform parent, Vector3 position, float size)
@@ -144,22 +137,6 @@ namespace Horizon.UI
             Soft(bench, "Long warm seat", new Vector3(0,0.66f,4.78f), new Vector3(2.95f,0.15f,0.58f), wood);
             for (int i = 0; i < 3; i++)
                 Soft(bench, "Bench back slat", new Vector3(0,0.88f + i * 0.16f,5.05f), new Vector3(2.85f,0.11f,0.12f), wood);
-        }
-
-        public void Aim(bool enabled, bool ready, CardKind kind)
-        {
-            if (receivingHalo == null) return;
-            receivingHalo.gameObject.SetActive(enabled);
-            receivingHalo.localScale = Vector3.one * (ready ? 1.12f : 1);
-            sceneAccent = kind == CardKind.Temptation ? Palette.Coral : kind == CardKind.Growth ? Palette.Mint : Palette.Gold;
-            aimProperties.SetColor("_Color",new Color(sceneAccent.r * 1.5f,sceneAccent.g * 1.5f,sceneAccent.b * 1.5f,0.68f));
-            receivingHalo.GetComponentInChildren<LineRenderer>(true).SetPropertyBlock(aimProperties);
-            if (bloom != null) bloom.Intensity = ready ? 0.75f : 0.42f;
-        }
-
-        public void TargetReady()
-        {
-            audioSource.pitch = 1.3f; audioSource.PlayOneShot(sounds[0], 0.35f);
         }
 
         private void Trail(Transform token, Material material)

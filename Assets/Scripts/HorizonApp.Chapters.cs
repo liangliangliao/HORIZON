@@ -71,7 +71,7 @@ namespace Horizon
             CausalNode node = session.CausalNodes.Find(n => n.id == c.failureNode);
             View.Label(overlay, "Chapter setback cause", node.label + "\n" + PlayExperience.NowLabel(node.effect), 38, Palette.Coral,
                 TextAnchor.MiddleLeft, 0.075f, 0.64f, 0.925f, 0.82f);
-            View.Label(overlay, "Chapter recovery instruction", "这条人生还没有结束。\n\n先选一张恢复或支持牌。\n然后，再做一次成长行动。\n\n这两步会留下真实的恢复与再战节点。", 34, Palette.Text,
+            View.Label(overlay, "Chapter recovery instruction", "这条人生还没有结束。\n\n先休息一次，或找人聊聊。\n然后，再做一次成长行动。\n\n这两步会留下真实的恢复与再战节点。", 34, Palette.Text,
                 TextAnchor.UpperLeft, 0.075f, 0.29f, 0.925f, 0.615f);
             View.Button(overlay, "Recover chapter setback", "回到行动 · 给自己一次恢复", acknowledge, 0.075f, 0.145f, 0.925f, 0.225f, Palette.Mint, Palette.Ink, 31);
             return true;
@@ -126,7 +126,8 @@ namespace Horizon
             View.Label(root, "Chapter result", c.Goal + "\n" + (arrived ? "困难之后，你实际恢复过，又重新出发。" : "机会关闭了。来路会留下，下一次可以不同。"), 35, Palette.Text,
                 TextAnchor.MiddleCenter, 0.07f, 0.68f, 0.93f, 0.825f);
             View.Fill(root, "Chapter finale foreground", Palette.Ink, 0, 0, 1, 0.47f);
-            View.Label(root, "Chapter resilience", "准备 → 反馈 → 恢复 → 再行动\n" + (arrived ? "这些实际发生的节点，连接到了目标。" : "看看哪一步中断，再试一次。"), 32, Palette.Text,
+            string reflection = FutureProject.Reflection(run.actions);
+            View.Label(root, "Chapter resilience", reflection.Length > 0 ? reflection : "准备 → 反馈 → 恢复 → 再行动\n" + (arrived ? "这些实际发生的节点，连接到了目标。" : "看看哪一步中断，再试一次。"), 32, Palette.Text,
                 TextAnchor.MiddleCenter, 0.07f, 0.325f, 0.93f, 0.45f);
             View.Button(root, "Inspect timeline", "看看这条未来怎样形成", () => ShowCausalNetwork(run, false), 0.1f, 0.225f, 0.9f, 0.305f, Palette.Mint, Palette.Ink, 32);
             View.Button(root, "Try another timeline", "同一个困难 · 换一种选择", () => {

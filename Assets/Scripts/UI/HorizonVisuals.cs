@@ -5,21 +5,6 @@ using UnityEngine.UI;
 
 namespace Horizon.UI
 {
-    public static class DropTarget
-    {
-        public static bool Contains(RectTransform target, Vector2 screenPoint)
-        {
-            if (target == null || !target.gameObject.activeInHierarchy) return false;
-            RectTransformUtility.ScreenPointToLocalPointInRectangle(target, screenPoint, null, out Vector2 local);
-            Rect bounds = target.rect;
-            if (bounds.width <= 0 || bounds.height <= 0) return false;
-            Vector2 offset = local - bounds.center;
-            float x = offset.x / (bounds.width * 0.5f);
-            float y = offset.y / (bounds.height * 0.5f);
-            return x * x + y * y <= 1f;
-        }
-    }
-
     public static class Palette
     {
         public static readonly Color Ink = new Color(0.009f, 0.022f, 0.041f);
@@ -149,117 +134,6 @@ namespace Horizon.UI
         }
     }
 
-    public sealed class HorizonCardDrag : MonoBehaviour, IBeginDragHandler, IDragHandler,
-        IEndDragHandler, IPointerClickHandler, IPointerDownHandler, IInitializePotentialDragHandler
-    {
-        public Action<HorizonCardDrag, Vector2> Dragged;
-        public Action<HorizonCardDrag> Played;
-        public Action<HorizonCardDrag> Tapped;
-        public Action<HorizonCardDrag> Rejected;
-        public Func<Vector2, bool> IsOverTarget;
-        public bool Available = true;
-        public System.Func<HorizonCardDrag, bool> CanBegin;
-        public System.Action<HorizonCardDrag> Began;
-        private bool dragging;
-        public bool IsDragging { get { return dragging; } }
-        private int pointerId;
-        private RectTransform rect;
-        private Vector3 origin;
-        private Vector2 down;
-        private bool dragged;
-        private Coroutine returning;
-        private Quaternion homeRotation;
-        private Vector3 homeScale;
-        private CanvasGroup group;
-        private RectTransform parent;
-        private Camera eventCamera;
-
-        private void Awake() { rect = (RectTransform)transform; }
-
-        public void OnPointerDown(PointerEventData eventData) { if (!dragging) dragged = false; }
-        public void OnInitializePotentialDrag(PointerEventData eventData) { eventData.useDragThreshold = true; }
-
-        public void OnBeginDrag(PointerEventData eventData)
-        {
-            if (!Available || dragging || (CanBegin != null && !CanBegin(this))) return;
-            if (rect == null) rect = (RectTransform)transform;
-            dragging = true;
-            pointerId = eventData.pointerId;
-            Began?.Invoke(this);
-            if (returning != null)
-            {
-                StopCoroutine(returning);
-                returning = null;
-                rect.position = origin;
-            }
-            origin = rect.position;
-            homeRotation = rect.localRotation; homeScale = rect.localScale;
-            parent = rect.parent as RectTransform; eventCamera = eventData.pressEventCamera;
-            if (parent != null) RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, eventData.pressPosition, eventCamera, out down);
-            else down = eventData.pressPosition;
-            group = GetComponent<CanvasGroup>(); if (group != null) group.blocksRaycasts = false;
-            dragged = true;
-            rect.SetAsLastSibling();
-        }
-
-        public void OnDrag(PointerEventData eventData)
-        {
-            if (!Available || !dragging || eventData.pointerId != pointerId) return;
-            Vector2 point = eventData.position;
-            if (parent != null) RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, eventData.position, eventCamera, out point);
-            rect.position = origin + (parent != null ? parent.TransformVector(point - down) : (Vector3)(point - down));
-            rect.localScale = homeScale * 1.06f;
-            rect.localRotation = Quaternion.Euler(-8, Mathf.Clamp((point.x - down.x) * 0.05f, -18, 18), -3);
-            Dragged?.Invoke(this, eventData.position);
-        }
-
-        public void OnEndDrag(PointerEventData eventData)
-        {
-            if (!Available || !dragging || eventData.pointerId != pointerId) return;
-            dragging = false;
-            if (group != null) group.blocksRaycasts = true;
-            bool reached = IsOverTarget != null && IsOverTarget(eventData.position);
-            Dragged?.Invoke(this, Vector2.zero);
-            rect.localScale = homeScale;
-            rect.localRotation = homeRotation;
-            if (reached)
-            {
-                Available = false;
-                Played?.Invoke(this);
-            }
-            else
-            {
-                returning = StartCoroutine(ReturnCard());
-                Rejected?.Invoke(this);
-            }
-        }
-
-        public void OnPointerClick(PointerEventData eventData)
-        {
-            if (!dragged) Tapped?.Invoke(this);
-        }
-
-        private void OnDisable()
-        {
-            if (!dragging) return;
-            dragging = false; if (group != null) group.blocksRaycasts = true;
-            rect.position = origin; rect.localRotation = homeRotation; rect.localScale = homeScale;
-            Rejected?.Invoke(this);
-        }
-
-        private System.Collections.IEnumerator ReturnCard()
-        {
-            Vector3 from = rect.position;
-            for (float t = 0; t < 1; t += Time.unscaledDeltaTime / 0.2f)
-            {
-                rect.position = Vector3.Lerp(from, origin, Mathf.SmoothStep(0, 1, t));
-                yield return null;
-            }
-            rect.position = origin;
-            returning = null;
-        }
-    }
-
     public sealed class RewardFlight : MonoBehaviour
     {
         public Vector2 StartPoint;
@@ -281,7 +155,7 @@ namespace Horizon.UI
         }
     }
 
-    public sealed class DropRingGraphic : MaskableGraphic
+    public sealed class FeedbackRingGraphic : MaskableGraphic
     {
         public float Thickness = 4;
         protected override void OnPopulateMesh(VertexHelper vh)
@@ -306,16 +180,6 @@ namespace Horizon.UI
         }
     }
 
-    public sealed class GuidePulse : MonoBehaviour
-    {
-        public bool Active = true;
-        public float BaseScale = 1;
-        private void Update()
-        {
-            transform.localScale = Vector3.one * (BaseScale + (Active && !VisualPreferences.ReducedMotion && !VisualPreferences.Paused ? Mathf.Sin(Time.unscaledTime * 3) * 0.025f : 0));
-        }
-    }
-
     public sealed class PanelEntrance : MonoBehaviour
     {
         private float age;
@@ -334,19 +198,6 @@ namespace Horizon.UI
             group.alpha = t;
             transform.localScale = Vector3.one * Mathf.Lerp(0.91f, 1, Mathf.SmoothStep(0, 1, t));
             if (t >= 1) enabled = false;
-        }
-    }
-
-    public sealed class TutorialHand : MonoBehaviour
-    {
-        public RectTransform Hand;
-        private void Update()
-        {
-            if (VisualPreferences.Paused || VisualPreferences.ReducedMotion) return;
-            float t = Mathf.Repeat(Time.unscaledTime * 0.45f, 1);
-            float y = Mathf.Lerp(0.26f, 0.7075f, Mathf.SmoothStep(0, 1, Mathf.Clamp01(t / 0.7f)));
-            Hand.anchorMin = new Vector2(0.49f, y);
-            Hand.anchorMax = new Vector2(0.535f, y + 0.028f);
         }
     }
 

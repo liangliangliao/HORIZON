@@ -71,12 +71,12 @@ namespace Horizon.Game
         public static string LessonText(LifeLesson lesson)
         {
             switch (lesson) {
-                case LifeLesson.Returns: return "行为会回来：这份变化来自你之前亲手选的牌。";
+                case LifeLesson.Returns: return "行为会回来：这份变化来自你之前的行动。";
                 case LifeLesson.Uncertainty: return "未来有不确定：种下的回声会按时回来，环境和后续选择仍会变化。";
                 case LifeLesson.Prediction: return "你可以预测：把自己的判断与实际发生的事放在一起，再看看原因。";
                 case LifeLesson.Preparation: return "你可以提前准备：让成长回来，也给状态和支援留位置。";
                 case LifeLesson.Identity: return "不同选择会制造不同的自己：他记得的，是你亲手走过的路。";
-                default: return "今天先选一张，看看它会去哪一天。";
+                default: return "今天先做一件事，看看它会在哪天留下回声。";
             }
         }
     }

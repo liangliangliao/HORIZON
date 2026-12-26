@@ -17,7 +17,7 @@ namespace Horizon.Game
         {
             page = Math.Max(0, Math.Min(1, page));
             if (run < 0) run = 0;
-            if (preparedRun < 1 || preparedDay < 1 || preparedDay > 30)
+            if (preparedRun < 1 || preparedDay < 1 || preparedDay > 60)
             { preparedCardId = null; preparedRun = preparedDay = 0; }
         }
     }
@@ -32,7 +32,7 @@ namespace Horizon.Game
             if (life.UsesMasterRules && life.Master.awaitingComeback) return "受挫以后 · 今天仍能重新开始";
             if (life.Energy <= 3 || life.Mood <= 3) return "先照顾状态 · 给下一次行动留出余力";
             if (life.Day >= life.Deadline - 2) return "临近抵达 · 留意回声能否赶上截止日";
-            if (life.Day == 1) return "今天选一张 · 看看现在与未来的交换";
+            if (life.Day == 1) return "从今天能做的一件事开始";
             return "今天的选择 · 会继续影响后面的日子";
         }
 
@@ -42,7 +42,7 @@ namespace Horizon.Game
             if (life.UsesMasterRules && life.Master.awaitingComeback)
                 return "选择恢复或成长来接续因果链。也可以先预演失败后的下一步。";
             List<PendingEcho> planned = Scheduled(life);
-            string next = planned.Count == 0 ? "点开一张牌，对照今天付出与未来抵达日。" :
+            string next = planned.Count == 0 ? "点开行动，看看今天的付出和以后的影响。" :
                 "D" + planned[0].dueDay + " · 「" + planned[0].cardName + "」的回声将回来。";
             return next + "\n" + ProductExperience.NextMove(life);
         }

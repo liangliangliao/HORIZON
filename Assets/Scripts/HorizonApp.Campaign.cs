@@ -11,8 +11,6 @@ namespace Horizon
     public sealed partial class HorizonApp
     {
         private int predictionHorizon = 3;
-        private RectTransform dragJourney;
-        private Text journeyCursor;
 
         private void ShowExpandedPrediction(bool reset)
         {
@@ -134,32 +132,6 @@ namespace Horizon
             List<int> days = run.actions.Where(a => a.day > 12 && (gate == 0 ? a.echoed && a.later?.ability > 0 :
                 gate == 1 ? a.kind == CardKind.Recovery : a.givesSupport)).Select(a => a.day).ToList();
             return "后半程 · " + EvidenceSummary(days);
-        }
-
-        private void UpdateDragJourney(CardSpec card, Vector2 pointer, bool visible)
-        {
-            if (!visible) { if (dragJourney != null) Destroy(dragJourney.gameObject); dragJourney = null; return; }
-            if (dragJourney == null)
-            {
-                dragJourney = View.Rect(root, "Days crossed by the card", 0.025f, 0.44f, 0.27f, 0.798f);
-                View.Panel(dragJourney, "Route glass", new Color(0.008f, 0.025f, 0.04f, 0.94f), 0, 0, 1, 1, 25);
-                int[] days = new[] { session.Day, session.Day + 1, session.Day + 3, session.Day + 7, session.Day + card.Delay }
-                    .Where(d => d <= session.Deadline || d == session.Day + card.Delay).Distinct().OrderBy(d => d).ToArray();
-                for (int i = 0; i < days.Length; i++)
-                {
-                    float y = 0.11f + i / (float)Mathf.Max(1, days.Length - 1) * 0.69f;
-                    View.Label(dragJourney, "Crossed date", days[i] == session.Day ? "今天" : "D" + days[i], 27,
-                        days[i] == session.Day + card.Delay ? Palette.Gold : Palette.Muted,
-                        TextAnchor.MiddleLeft, 0.13f, y, 0.88f, y + 0.1f);
-                }
-                journeyCursor = View.Label(dragJourney, "Route progress", "", 25, Palette.Mint,
-                    TextAnchor.MiddleCenter, 0.06f, 0.83f, 0.94f, 0.97f);
-            }
-            dragJourney.gameObject.SetActive(true);
-            RectTransformUtility.ScreenPointToLocalPointInRectangle(root, pointer, null, out Vector2 local);
-            float height = (local.y - root.rect.yMin) / root.rect.height;
-            float progress = Mathf.InverseLerp(0.31f, 0.70f, height);
-            journeyCursor.text = card.Delay == 0 ? "回到此刻" : "经过 D" + (session.Day + Mathf.RoundToInt(card.Delay * progress));
         }
     }
 }
