@@ -122,17 +122,36 @@ namespace Horizon.Game
         }
     }
 
-    // Three action beats and three quicker returns. No score, seed or tier is read here.
+    // Three action beats, a recoil, then five tightening beats. The clock never sees the outcome.
     public static class RevealRhythm
     {
-        public const int Count=6;
+        public const int Count=8;
+        public const float Silence=.40f;
+        // The last five beats fit the remaining time in both stories.
+        private static readonly float[] Returns={.325f,.576f,.771f,.899f,.969f};
         public static float Impact(bool echo) => echo?RecordedEchoStory.ImpactAt:PracticeRewardCinematic.ReleaseTime;
         public static float Hold(bool echo) => echo?RecordedEchoStory.HoldAt:PracticeRewardCinematic.HoldTime;
         public static float At(int index,bool echo)
         {
             if(index<3) return echo?RecordedEchoStory.GuideAt(index):PracticeRewardCinematic.LatchTime(index);
             float start=At(2,echo);
-            return start+(Hold(echo)-start)*(index==3?.47f:index==4?.76f:.92f);
+            return start+(Hold(echo)-start)*Returns[index-3];
+        }
+
+        // Actions with six physical steps use alternating beats in the coda.
+        public static float Step(int index,bool echo) => At(index<4?index:2*index-3,echo);
+
+        public static float Breath(float time,bool echo)
+        {
+            float third=At(2,echo);
+            return ImmersiveMotion.Crest(time,third+.20f,third+.58f,At(3,echo));
+        }
+
+        public static float CloseUp(float time,bool echo)
+        {
+            float pose=Math.Min(time,Hold(echo));
+            float near=ImmersiveMotion.Smooth((pose-At(3,echo))/(Hold(echo)-At(3,echo)));
+            return near*(1-ImmersiveMotion.Smooth((time-Impact(echo))/.37f));
         }
         public static float Peak(float time,bool echo)
         {
@@ -142,8 +161,8 @@ namespace Horizon.Game
             {
                 float at=At(i,echo);
                 float span=(i+1<Count?At(i+1,echo):Hold(echo))-at;
-                float rise=i<3?.52f:i==3?.18f:.09f;
-                pulse=Math.Max(pulse,(.32f+.136f*i)*ImmersiveMotion.Crest(time,at-rise,at,
+                float rise=i<3?.52f:Math.Min(.41f,(at-At(i-1,echo))*.53f);
+                pulse=Math.Max(pulse,(.30f+.10f*i)*ImmersiveMotion.Crest(time,at-rise,at,
                     at+Math.Min(.56f,span*.87f)));
             }
             return pulse;
@@ -154,8 +173,8 @@ namespace Horizon.Game
             float pose=Math.Min(time,Hold(echo));
             float progress=ImmersiveMotion.Smooth((pose-.44f)/(Hold(echo)-.44f));
             float final=ImmersiveMotion.Smooth((pose-At(3,echo))/(Hold(echo)-At(3,echo)));
-            float floor=.016f+.43f*progress+.40f*final;
-            return Math.Min(1,floor+.53f*Peak(pose,echo));
+            float floor=.016f+.414f*progress+.30f*final;
+            return Math.Min(1,(floor+(.58f-.32f*final)*Peak(pose,echo))*(1-.61f*Breath(pose,echo)));
         }
     }
 }

@@ -304,6 +304,8 @@ namespace Horizon.UI
             Vector3 mount=Vector3.Lerp(folio,EchoArrival,seat)+new Vector3(0,.104f,-.251f);
             FrameTheme(returnStage,mount,pose,true,still,.41f+.39f*seat);
             echoChargeOrigin=Vector3.Lerp(readerContact,mount+Vector3.up*.251f,seat);
+            Vector3 mark=echoTrace.InverseTransformPoint(LastDetail(returnStage,true));
+            if(!still) echoChargeOrigin=Vector3.Lerp(echoChargeOrigin,mark,RevealRhythm.CloseUp(pose,true));
             PoseEchoSubjects(story,still);
 
             float lean=still?0:Smooth(.32f,1.28f,pose)*(1-Smooth(1.66f,2.39f,pose));
@@ -368,6 +370,7 @@ namespace Horizon.UI
                 look+=shift;
                 camera+=shift+new Vector3(.012f*beat*Mathf.Sin(74*pose),.009f*beat*Mathf.Cos(83*pose),.125f*beat);
                 lens-=1.38f*beat;
+                FocusLastDetail(pose,true,returnStage.Motif,mark,ref look,ref camera,ref lens);
             }
             if(!wide && prize>0)
             {
@@ -534,7 +537,7 @@ namespace Horizon.UI
         private void PlayRecordedEchoContacts(float previous,float now)
         {
             if(paused || preferences.reducedMotion) return;
-            FollowThrough(previous,now,true);
+            GatherSounds(previous,now,true);
             if(echoActiveObjects.Count>0)
                 PlayActionContact(previous,now,true,returnStage.Motif);
             float converge=RecordedEchoStory.ConvergenceAt(echoActiveObjects.Count);
@@ -580,7 +583,8 @@ namespace Horizon.UI
             EnergyRelease release=energyFrame.Release;
             float spread=Smooth(0,.85f,age);
             Color chargeTint=Color.Lerp(echoTint,EchoGold,Smooth(.19f,.68f,charge));
-            SampleRewardChargeBeams(echoChargeBeams,echoChargeOrigin,chargeTint,charge,time,cinematicEnergy.Seed);
+            bool held=age<0 && time>=RecordedEchoStory.HoldAt;
+            SampleRewardChargeBeams(echoChargeBeams,echoChargeOrigin,chargeTint,held?0:charge,time,cinematicEnergy.Seed);
             Vector3 worldSeat=echoTrace.TransformPoint(Vector3.Lerp(echoChargeOrigin,EchoArrival,Smooth(.10f,1.12f,age)));
             Vector3 lightSource=age<0?echoTrace.TransformPoint(echoChargeOrigin):worldSeat;
             SampleScenicEnergy(echoScenic,lightSource,1.101f,age<0?chargeTint:EchoGold,
@@ -616,7 +620,6 @@ namespace Horizon.UI
             {
                 case CinematicPhase.Charge:
                     CueSound(echoPaper,.46f);
-                    ThemeRise(true);
                     break;
                 case CinematicPhase.HeroMoment: CueSound(echoSeat,.47f); break;
                 case CinematicPhase.HitStop: movieMuted=true; audioSource.Stop(); UpdateAudio(); break;

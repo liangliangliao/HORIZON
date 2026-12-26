@@ -42,9 +42,9 @@ namespace Horizon.Tests
 
         [TestCase(true)]
         [TestCase(false)]
-        public void SixCrestsGatherThenFreezeAndClear(bool echo)
+        public void EightCrestsGatherThenFreezeAndClear(bool echo)
         {
-            float last=-1, previousGap=10, strength=0;
+            float last=-1, previousGap=10, strength=0, previousCharge=0;
             for(int i=0;i<RevealRhythm.Count;i++)
             {
                 float at=RevealRhythm.At(i,echo);
@@ -54,12 +54,41 @@ namespace Horizon.Tests
                 float pulse=RevealRhythm.Peak(at,echo);
                 Assert.Greater(pulse,strength);
                 if(i<3) Assert.Less(RevealRhythm.Peak(at+(i==2?.25f:.55f),echo),pulse);
+                float charge=RevealRhythm.Charge(at,echo);
+                Assert.Greater(charge,previousCharge);
+                previousCharge=charge;
                 last=at; strength=pulse;
             }
             float held=RevealRhythm.Hold(echo), hit=RevealRhythm.Impact(echo);
             Assert.AreEqual(0,RevealRhythm.Peak(held,echo));
             Assert.AreEqual(RevealRhythm.Charge(held,echo),RevealRhythm.Charge(hit-.01f,echo));
             Assert.AreEqual(0,RevealRhythm.Charge(hit,echo));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void LongerApproachHasRecoilThenAStableSilentDetail(bool echo)
+        {
+            float impact=RevealRhythm.Impact(echo), hold=RevealRhythm.Hold(echo);
+            Assert.That(impact,Is.EqualTo(echo?8f:7.2f).Within(.001f));
+            Assert.That(impact-hold,Is.EqualTo(.4f).Within(.001f));
+            Assert.AreEqual(8,RevealRhythm.Count);
+            float third=RevealRhythm.At(2,echo), retreat=third+.58f;
+            Assert.That(RevealRhythm.Charge(retreat,echo),Is.LessThan(.45f*RevealRhythm.Charge(third,echo)));
+            Assert.That(RevealRhythm.Charge(RevealRhythm.At(3,echo),echo),Is.GreaterThan(RevealRhythm.Charge(third,echo)));
+            Assert.That(RevealRhythm.Step(5,echo),Is.EqualTo(RevealRhythm.At(7,echo)));
+            Assert.AreEqual(0,RevealRhythm.CloseUp(retreat,echo));
+            Assert.That(RevealRhythm.CloseUp(hold-.46f,echo),Is.GreaterThan(.8f));
+            for(int i=0;i<10;i++)
+            {
+                float t=hold+i*.039f;
+                Assert.AreEqual(1,RevealRhythm.CloseUp(t,echo));
+                var prize=new PrizeFlight(t,echo,5,false);
+                Assert.AreEqual(0,prize.Gains);
+                Assert.AreEqual(0,prize.Beat);
+                Assert.AreEqual(hold,prize.Time);
+            }
+            Assert.AreEqual(0,RevealRhythm.CloseUp(impact+.41f,echo));
         }
 
         [TestCase(false)]
@@ -125,7 +154,7 @@ namespace Horizon.Tests
             Assert.IsFalse(plan.Cues.Any(c=>c.Phase==CinematicPhase.Jackpot));
             Assert.AreEqual(0,new CinematicEnergy(plan).Sample(RecordedEchoStory.ImpactAt).Release.Flash);
             Assert.IsFalse(plan.Outcome.SampleRecordedEcho(2,RecordedEchoStory.RevealAt,10,11,false).Visible);
-            Assert.AreEqual("本次暂无新增",plan.Outcome.SampleRecordedEcho(9,RecordedEchoStory.RevealAt,10,11,false).Copy);
+            Assert.AreEqual("本次暂无新增",plan.Outcome.SampleRecordedEcho(RecordedEchoStory.RevealAt+.20f,RecordedEchoStory.RevealAt,RecordedEchoStory.SettleFor(0),plan.Duration,false).Copy);
         }
 
         [TestCase("tidy",1)]

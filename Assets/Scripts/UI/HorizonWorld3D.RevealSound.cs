@@ -17,6 +17,8 @@ namespace Horizon.UI
                 revealBolts[i]=ShortCueTone("Case bolt "+(i+1),332+163*i,.126f);
             for(int i=0;i<revealContacts.Length;i++)
                 revealContacts[i]=ShortCueTone("Receipt contact "+(i+1),523.25f*Mathf.Pow(2,i*2/12f),.27f);
+            drawAir=DrawTransient(true);
+            drawThump=DrawTransient(false);
             actionRise=LoadRevealRecording("RevealToday");
             returnRise=LoadRevealRecording("RevealReturn");
             themeStrike=LoadRevealRecording("RevealStrike");
@@ -62,11 +64,7 @@ namespace Horizon.UI
             caseVisualStarted=true;
             float previous=caseCueTime;
             caseCueTime=time;
-            if(CrossedRevealCue(previous,time,.94f))
-            {
-                SetPracticeAudioTime(.94f);
-                ThemeRise(false);
-            }
+            GatherSounds(previous,time,false);
             for(int i=0;i<revealBolts.Length;i++)
             {
                 float at=PracticeRewardCinematic.LatchTime(i);
@@ -76,7 +74,6 @@ namespace Horizon.UI
                 MasterHaptics.Cue(13+3*i,33+12*i,preferences);
             }
 
-            FollowThrough(previous,time,false);
             if(film.HasGain) PlayActionContact(previous,time,false,film.Theme.Motif);
             bool hold=time>=PracticeRewardCinematic.HoldTime && time<PracticeRewardCinematic.ReleaseTime;
             if(hold!=caseSilent)

@@ -19,8 +19,42 @@ namespace Horizon.UI
 
         private static float Arrive(float time,int n,bool echo)
         {
-            float at=RevealRhythm.At(n,echo);
-            return Smooth(at-(n<3?.62f:.15f),at,time);
+            float at=RevealRhythm.Step(n,echo);
+            return Smooth(at-(n<3?.62f:n==3?.51f:n==4?.46f:.30f),at,time);
+        }
+
+        // The incoming light and the final push follow the last unfinished detail,
+        // in the local space of the miniature. A due-day replay uses the same mark.
+        private static Vector3 LastDetail(ThemeStage stage,bool echo)
+        {
+            Vector3 mark;
+            switch(stage.Motif)
+            {
+                case RevealMotif.Toast: mark=new Vector3(0,.532f,0); break;
+                case RevealMotif.Dispatch: mark=new Vector3(.085f,echo?.60f:.30f,-.30f); break;
+                case RevealMotif.Room: mark=new Vector3(.21f,.42f,.18f); break;
+                case RevealMotif.Finish: mark=new Vector3(0,.31f,-.395f); break;
+                case RevealMotif.Pages: mark=new Vector3(-.11f,.37f,-.15f); break;
+                default: mark=new Vector3(0,.31f,-.10f); break;
+            }
+            return stage.Root.TransformPoint(mark);
+        }
+
+        // The first recoil makes a small pocket of space. The lens then settles
+        // on the point of contact. No noise or integrator can creep during the hold.
+        private static void FocusLastDetail(float time,bool echo,RevealMotif motif,
+            Vector3 point,ref Vector3 look,ref Vector3 camera,ref float lens)
+        {
+            float amount=Mathf.Min(1.15f,VisualPreferences.Draw.Kick);
+            float close=RevealRhythm.CloseUp(time,echo)*amount;
+            float recoil=RevealRhythm.Breath(time,echo)*amount;
+            if(close<=0 && recoil<=0) return;
+            float push=motif==RevealMotif.Toast || motif==RevealMotif.Dispatch?1f:.66f;
+            Vector3 shift=Vector3.ClampMagnitude(point-look,echo?.25f:.22f)*(.78f*close);
+            shift.z=0;
+            look+=shift;
+            camera+=shift+new Vector3(.061f*close,-.09f*close,.10f*push*close-.115f*recoil);
+            lens+=2.85f*recoil-4.35f*push*close;
         }
 
         private void FrameTheme(ThemeStage stage,Vector3 origin,float time,bool echo,bool still,float scale)
@@ -50,7 +84,7 @@ namespace Horizon.UI
             float end=Smooth(hold-.36f,hold,time);
             float level=still || time>=hold?0:RevealRhythm.Charge(time,echo)*(1-end);
             float t=Mathf.Clamp01(time/hold);
-            float angle=2.4f*time+11*t*t*t;
+            float angle=2.4f*time+11*t*t*t-.86f*RevealRhythm.Breath(time,echo);
             Color tint=Color.Lerp(new Color(.24f,.77f,1.63f),new Color(1.72f,.95f,.26f),Smooth(.37f,.88f,t));
             for(int i=0;i<stage.Trails.Length;i++)
             {
@@ -140,14 +174,16 @@ namespace Horizon.UI
                     strides[i].localScale=Vector3.one*stamp*(echo?.63f+.37f*f:f);
                 }
                 float foot=Mathf.Abs(Mathf.Sin(Mathf.PI*run));
+                float strain=RevealRhythm.CloseUp(t,echo)*(1-open);
+                // The front of the shoe loads the tape without tearing it early.
                 shoe.localPosition=new Vector3(.067f*Mathf.Cos(run*Mathf.PI),.055f+.11f*foot+.12f*open,
-                    .4f-.098f*run-.30f*open);
+                    .4f-.098f*run-.30f*open-.064f*strain);
                 shoe.localRotation=Quaternion.Euler(18*foot+16*open,-27+14*foot,-8*foot);
                 for(int i=0;i<2;i++)
                 {
                     float side=i*2-1;
-                    tape[i].localRotation=Quaternion.Euler(0,-side*(9*pulse+125*open),side*39*open);
-                    tape[i].localScale=new Vector3(1+.02f*pulse,1,1);
+                    tape[i].localRotation=Quaternion.Euler(0,-side*(9*pulse+12*strain+125*open),side*39*open);
+                    tape[i].localScale=new Vector3(1+.02f*pulse+.022f*strain,1,1);
                 }
                 float length=echo?.104f*run+.326f*open:.38f*open;
                 trail.localPosition=new Vector3(0,.05f,(echo?.475f:-.095f)-.5f*length);
@@ -214,7 +250,9 @@ namespace Horizon.UI
                 }
                 for(int i=0;i<5;i++)
                 {
-                    float f=i==4?open:Arrive(t,i+1,echo);
+                    // Leave a visible break in the last line until the answer appears.
+                    float unfinished=.27f*Arrive(t,4,echo)+.41f*Arrive(t,5,echo)+.095f*pulse;
+                    float f=i==4?Mathf.Lerp(unfinished,1,open):Arrive(t,i+1,echo);
                     Vector3 delta=points[(i+1)%5]-points[i];
                     float lit=Arrive(t,i,echo);
                     dots[i].localScale=Vector3.one*.064f*((echo?.54f+.46f*lit:lit)+.58f*Mathf.Sin(lit*Mathf.PI));
@@ -260,13 +298,13 @@ namespace Horizon.UI
                 }
                 float aperture=(echo?.12f*Arrive(t,0,true)+.14f*Arrive(t,1,true):0)+.14f*Arrive(t,2,echo)
                     +.07f*Arrive(t,3,echo)+.075f*Arrive(t,4,echo)+.09f*Arrive(t,5,echo);
-                aperture=Mathf.Lerp(aperture,1,open);
+                aperture=Mathf.Lerp(aperture+.075f*pulse-.105f*RevealRhythm.Breath(t,echo),1,open);
                 for(int i=0;i<2;i++)
                 {
                     curtains[i].localPosition=new Vector3(.21f+(2*i-1)*(.106f+.092f*aperture),.425f,.195f);
                     curtains[i].localScale=new Vector3(.213f-.171f*aperture,.374f,.047f);
                 }
-                sun.localScale=new Vector3(.34f*aperture,.008f,.41f*aperture);
+                sun.localScale=new Vector3(.34f*aperture,.008f,(.41f+.36f*RevealRhythm.CloseUp(t,echo)*(1-open))*aperture);
                 plant.localScale=Vector3.one*(echo?.12f+.235f*aperture:.22f*open);
             };
         }

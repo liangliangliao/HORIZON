@@ -36,6 +36,12 @@ namespace Horizon.UI
                 field = new Material(shader);
                 material = field;
             }
+            if(age<0)
+            {
+                float clock=age+RevealRhythm.Impact(echo);
+                field.SetVector("_Focus",new Vector4(RevealRhythm.CloseUp(clock,echo),RevealRhythm.Breath(clock,echo),
+                    age>=-RevealRhythm.Silence-.0001f?1:0,RevealRhythm.Silence));
+            }
             field.SetVector("_Cue", new Vector4(age, charge, seed, rectTransform.rect.width / Mathf.Max(1, rectTransform.rect.height)));
             field.SetVector("_Energy", new Vector4(release.Flash, release.Fire, release.Wave, echo ? 1 : 0));
             field.SetVector("_Origin", new Vector4(origin.x, origin.y, EnergyRelease.WaveTravel(age), (echo ? .86f : 1) * power));

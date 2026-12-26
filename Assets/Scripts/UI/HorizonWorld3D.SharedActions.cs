@@ -46,7 +46,8 @@ namespace Horizon.UI
                 for(int i=0;i<2;i++)
                 {
                     float side=2*i-1;
-                    float x=.35f-.125f*reach-.019f*tap-.022f*meet+.083f*separate;
+                    float x=.35f-.125f*reach-.019f*tap-.022f*meet+.083f*separate
+                        +.043f*RevealRhythm.Breath(t,echo);
                     cups[i].localPosition=new Vector3(side*x,.029f+.205f*reach+.023f*tap-.102f*separate,(1-reach)*.087f*side);
                     cups[i].localRotation=Quaternion.Euler(0,0,side*(6*reach+2*tap+2*meet-7*separate));
                     tea[i].localRotation=Quaternion.Euler(0,0,-side*(5*reach+2*tap-4*separate));
@@ -74,7 +75,7 @@ namespace Horizon.UI
             // Each attempt falls back a shorter distance. The last gap remains
             // visible until the rims touch at release.
             float tap=0;
-            for(int j=0;j<6;j++)
+            for(int j=0;j<RevealRhythm.Count;j++)
             {
                 float age=time-RevealRhythm.At(j,echo);
                 tap=Mathf.Max(tap,Smooth(-.16f,0,age)*(1-Smooth(0,j<3?.39f:.112f,age)));
@@ -127,9 +128,11 @@ namespace Horizon.UI
                 tape.localScale=new Vector3(.097f,.01f,.458f*strip);
                 tape.localPosition=new Vector3(0,.358f,.229f*(1-strip));
                 float paper=echo?.23f*a+.32f*b+.28f*c+.17f*finish:finish;
-                ticket.localPosition=new Vector3(0,.176f+.34f*(echo?paper:open),-.253f-.073f*open);
-                ticket.localScale=Vector3.one*((echo?1:paper)+.58f*open);
-                ticket.localRotation=Quaternion.Euler(0,0,(1-paper)*-11);
+                float draw=RevealRhythm.CloseUp(t,echo)*(1-open);
+                // The unsigned slip lifts free. Keep the check invisible right up to impact.
+                ticket.localPosition=new Vector3(0,.176f+.34f*(echo?paper:open),-.253f-.073f*open-.105f*draw);
+                ticket.localScale=Vector3.one*((echo?1:paper)*(1+.37f*draw)+.58f*open);
+                ticket.localRotation=Quaternion.Euler(4*draw,7*draw,(1-paper)*-11+3*pulse);
                 stamp.localScale=Vector3.one*(open+.43f*Mathf.Sin(open*Mathf.PI));
             };
         }

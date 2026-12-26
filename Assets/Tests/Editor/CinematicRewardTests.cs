@@ -56,7 +56,7 @@ namespace Horizon.Tests
             Assert.AreEqual(RecordedEchoStory.ImpactAt,cue.ImpactTime);
             Assert.AreEqual(RecordedEchoStory.Duration,actual.Duration);
             float held=actual.Cues.Single(item=>item.Phase==CinematicPhase.HitStop).Time;
-            Assert.That(cue.ImpactTime-held,Is.InRange(.20f,.30f));
+            Assert.That(cue.ImpactTime-held,Is.EqualTo(.40f).Within(.001f));
             var tension=new CinematicTension(actual);
             Assert.AreEqual(tension.Sample(held+.04f).PoseTime,tension.Sample(cue.ImpactTime-.01f).PoseTime);
             var steps=new[] { 0f,RecordedEchoStory.PrepareAt,RecordedEchoStory.DevelopAt,RecordedEchoStory.DockAt,

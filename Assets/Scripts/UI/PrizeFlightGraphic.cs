@@ -147,19 +147,18 @@ namespace Horizon.UI
                 if(i%4==0) Glint(head,.009f+.023f*phase,hue,power);
             }
 
-            // Three opposed pairs move in and catch the light, then close
-            // more quickly. Their position carries no information about gains.
+            // Four opposed pairs close around the action without revealing the amount.
             float intensity=fade*Mathf.Min(tuning.Light,1.36f);
             if(intensity<=0) return;
             for(int i=0;i<RevealRhythm.Count;i++)
             {
                 float at=RevealRhythm.At(i,frame.Echo);
-                float land=Ease(at-(i<3?.63f:.17f),at,t);
+                float land=Ease(at-(i<3?.63f:i<6?.33f:.16f),at,t);
                 if(land<=0) continue;
                 float hit=1-Ease(at,at+.41f,t);
-                float a=(i%2==0?1:-1)*(1.14f-(i/2)*.43f)+(1-land)*1.07f;
+                float a=(i%2==0?1:-1)*(1.34f-(i/2)*.383f)+(1-land)*1.07f;
                 Vector2 ray=new Vector2(Mathf.Sin(a),-Mathf.Cos(a));
-                float radius=(.392f-.076f*q+.31f*(1-land))*width;
+                float radius=(.392f-.076f*q+.31f*(1-land)-.105f*RevealRhythm.CloseUp(t,frame.Echo))*width;
                 var p=origin+ray*radius;
                 var tint=Color.Lerp(hue,WhiteGold,hit*.76f);
                 float strength=land*intensity;

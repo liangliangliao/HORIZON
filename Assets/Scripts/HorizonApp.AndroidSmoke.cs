@@ -288,10 +288,10 @@ namespace Horizon
             try
             {
                 Time.captureFramerate=12;
-                float[] timings={-.41f,-.20f,0,.48f};
+                float[] timings={-RevealRhythm.Silence-.23f,-RevealRhythm.Silence-.001f,0,.48f};
                 string[] phases={"charge","hold","flash","wave"};
                 int index=0;
-                for(int frame=0;frame<150;frame++)
+                for(int frame=0;frame<Mathf.CeilToInt(12*(PracticeRewardCinematic.Duration+2));frame++)
                 {
                     yield return new WaitForEndOfFrame();
                     if(index==timings.Length)

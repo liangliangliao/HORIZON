@@ -244,7 +244,8 @@ namespace Horizon.Tests
                     int last=-1,frame=0;
                     byte[] mix=null;
                     bool visible=false,arcsVisible=false,arcsHeld=false;
-                    while(Get<bool>(app,"themePreview") && frame<20*fps)
+                    float maxLength=echo?RecordedEchoStory.DurationFor(6):PracticeRewardCinematic.Duration;
+                    while(Get<bool>(app,"themePreview") && frame<(maxLength+1)*fps)
                     {
                         if(last==Time.frameCount) { yield return null; continue; }
                         last=Time.frameCount;
@@ -282,6 +283,12 @@ namespace Horizon.Tests
                     Assert.IsFalse(Get<bool>(app,"themePreview"),"Preview failed to return to settings: "+id);
                     Assert.IsNotNull(mix);
                     Assert.IsTrue(mix.Any(v=>v!=0));
+                    // The hold must be silent in both timelines, even after the last close pair.
+                    int quiet=Mathf.CeilToInt((RevealRhythm.Hold(echo)+.01f)*22050)*2;
+                    int impact=Mathf.CeilToInt(RevealRhythm.Impact(echo)*22050)*2;
+                    Assert.Greater(mix.Length,impact);
+                    Assert.IsTrue(mix.Skip(quiet).Take(impact-quiet).All(v=>v==0),subject+" silent pause");
+                    Assert.IsTrue(mix.Skip(quiet-22050).Take(22050).Any(v=>v!=0),subject+" approach sound");
                     File.WriteAllBytes(Path.Combine(path,"cues.pcm"),mix);
                     Assert.AreEqual(before,JsonUtility.ToJson(archive));
                     yield return null;

@@ -177,6 +177,8 @@ namespace Horizon.UI
             look.x+=.212f*push*(1-pull);
             Vector3 camera=look+new Vector3(side+.008f*beat*Mathf.Sin(72*pose),
                 .94f-.43f*push+.47f*pull+.007f*beat*Mathf.Cos(89*pose),-distance+.084f*beat);
+            Vector3 mark=LastDetail(todayStage,false);
+            if(!reduced) FocusLastDetail(pose,false,film.Theme.Motif,mark,ref look,ref camera,ref lens);
             if(!film.HasGain) { camera.z-=.12f*kick; lens-=2.8f*kick; }
             for(int axis=0;axis<prizePieces.Length;axis++)
             {
@@ -203,6 +205,7 @@ namespace Horizon.UI
             WorldCamera.transform.LookAt(look);
 
             Vector3 seam=todayStage.Root.localPosition+new Vector3(0,.31f,-.10f);
+            if(!reduced) seam=Vector3.Lerp(seam,actionTable.InverseTransformPoint(mark),RevealRhythm.CloseUp(pose,false));
             CaseRevealOrigin=WorldCamera.WorldToViewportPoint(actionTable.TransformPoint(seam));
             SamplePracticeCaseLight(film,frame,pose,seam,charge,detail,reduced,low);
 
@@ -294,7 +297,7 @@ namespace Horizon.UI
             caseWave.transform.localScale = new Vector3(waveSize, waveSize * .84f, 1);
             CaseEffect(caseWave, 2, new Color(1.24f, .47f, .105f), release.Wave * .82f, 0, frame.Age, seed);
 
-            SampleRewardChargeBeams(caseRays,seam,light,reduced?0:charge,pose,seed);
+            SampleRewardChargeBeams(caseRays,seam,light,reduced || held?0:charge,pose,seed);
 
             for (int i = 0; i < caseEmbers.Length; i++)
             {

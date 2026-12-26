@@ -8,10 +8,10 @@ namespace Horizon.Game
     // handoff of the original action into the reader and its result.
     public readonly struct RecordedEchoStory
     {
-        public const float PrepareAt=.72f, DevelopAt=1.55f, DockAt=4.94f;
-        public const float HoldAt=5.35f, ImpactAt=5.60f, PrizeAt=ImpactAt+EnergyRelease.PrizeDelay;
+        public const float PrepareAt=.72f, DevelopAt=1.55f, DockAt=6.98f;
+        public const float ImpactAt=8f, HoldAt=ImpactAt-RevealRhythm.Silence, PrizeAt=ImpactAt+EnergyRelease.PrizeDelay;
         public const float RevealAt=PrizeAt+.44f;
-        public const float SettleAt=12.75f, Duration=14.55f;
+        public const float SettleAt=ImpactAt+7.15f, Duration=SettleAt+1.80f;
         public const int GuideCount=3;
         public const float MaterializeAfter=.20f;
         private const float ResultSpacing=2.56f;
@@ -40,7 +40,7 @@ namespace Horizon.Game
             float pose=held?HoldAt:time;
             float grip=Ease(.36f,1.02f,pose)*(1-Ease(1.75f,2.18f,pose));
             float travel=pose>=ImpactAt?1:.20f*Ease(.84f,1.48f,pose)+.40f*Ease(1.55f,3.38f,pose)+
-                .26f*Ease(3.38f,4.57f,pose)+.09f*Ease(4.57f,HoldAt,pose);
+                .21f*Ease(3.38f,4.57f,pose)+.09f*Ease(4.57f,DockAt,pose)+.05f*Ease(DockAt,HoldAt,pose);
             float align=.32f*Ease(2.12f,4.19f,pose)+.68f*Ease(4.21f,HoldAt,pose);
             float release=Ease(ImpactAt,ImpactAt+.11f,pose)*(1-Ease(ImpactAt+.15f,ImpactAt+.69f,pose));
             float assembly=.58f*Ease(ImpactAt+.04f,ImpactAt+.37f,pose)+.42f*Ease(ImpactAt+.37f,ImpactAt+1.12f,pose);

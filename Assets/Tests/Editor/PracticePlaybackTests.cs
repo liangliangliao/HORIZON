@@ -245,7 +245,7 @@ namespace Horizon.Tests
                         Assert.IsTrue(sawWave);
                         Assert.GreaterOrEqual(fieldAfterOpen,33,"The direct screen field must remain visible as the numbers settle.");
                         Assert.GreaterOrEqual(flameFrames,23,"The flame must survive for at least a second at 20 fps.");
-                        Assert.That(heldFrames,Is.InRange(3,5),"The camera and case must hold briefly before release.");
+                        Assert.That(heldFrames,Is.InRange(7,9),"The silent hold must last 0.40 s at 20 fps, within one frame.");
                     }
                     Assert.AreEqual(receipt.Changes(PracticeRewardCinematic.Duration,true,reduced),finalGain);
                     Assert.That(finalCost,Does.Contain(receipt.Changes(PracticeRewardCinematic.Duration,false,reduced)));

@@ -6,6 +6,7 @@ Shader "Horizon/RevealField"
         _Cue ("Age, charge, seed, aspect", Vector) = (0, 0, 0, 1)
         _Energy ("Flash, fire, wave, echo", Vector) = (0, 0, 0, 0)
         _Origin ("Screen origin", Vector) = (.5, .57, 0, 0)
+        _Focus ("Push, recoil, still, hold seconds", Vector) = (0, 0, 0, .40)
     }
     SubShader
     {
@@ -22,7 +23,7 @@ Shader "Horizon/RevealField"
             #include "UnityCG.cginc"
 
             struct Varyings { float4 position : SV_POSITION; float2 uv : TEXCOORD0; };
-            float4 _Cue, _Energy, _Origin;
+            float4 _Cue, _Energy, _Origin, _Focus;
 
             Varyings Vert(appdata_base v)
             {
@@ -50,26 +51,39 @@ Shader "Horizon/RevealField"
                 float spokes = pow(saturate(.5 + .5 * sin(spin * 19 + sin(spin * 6) * 1.7 + r * sin(spin*3))), 9);
                 if (age < 0)
                 {
-                    float hold = step(lerp(-.192,-.252,_Energy.w),age);
+                    float hold = _Focus.z;
+                    float focus = _Focus.x;
+                    float remaining = max(0,-age-_Focus.w);
                     float inward = pow(saturate(.5+.5*sin(r*43 + age*29 + sin(spin*6)*1.55)), 6);
                     float filament = .82 * spokes * inward * broad * (1 - hold*.88);
                     float gather = _Cue.y * (.023 * broad + filament + .085 * smoothstep(.55,1.27,edge) * grain);
-                    float shade = (.21 + _Cue.y*.58+.18*hold) * smoothstep(.096,.48,r);
+                    float shade = (.21 + _Cue.y*.52+.21*hold+.13*focus)
+                        * smoothstep(lerp(.096,.074,focus),lerp(.48,.315,focus),r);
                     shade *= smoothstep(.0,.16,_Cue.y);
                     // The remaining light collapses to the subject before the strike.
                     float rimPulse = .30 * (1 - smoothstep(.003,.032,abs(r - .29 + .21*_Cue.y)));
                     float streaks = pow(saturate(.5+.5*sin(47*spin+sin(13*spin)*5)),18);
                     float comet = streaks*inward*smoothstep(.072,.23,r)*(1-smoothstep(.31,.65,r));
                     gather += (rimPulse + comet)*_Cue.y*_Cue.y*(1-hold);
-                    gather *= 1-.69*hold;
+                    // Quiet the middle between runs, then peel the highlights off
+                    // the periphery to keep the subject legible during the pause.
+                    gather *= (1-.84*hold)*(1-.76*_Focus.y);
+                    float squeeze = 1-smoothstep(0,.78,remaining);
+                    float inBand = abs(r-(.30-.232*squeeze));
+                    float inStreak = (1-smoothstep(.002,.032,inBand))*grain;
+                    gather += .44*inStreak*focus*squeeze*(1-hold);
+                    gather *= lerp(1,.40+.60*smoothstep(.045,.155,r),focus);
                     half3 tint = lerp(violet,gold,smoothstep(-2.14,-.24,age)*.94);
                     // Two broken rings spiral into the lock, then freeze at the hold.
-                    float closeRadius = .048 + .25 * saturate((-age - .18) / 1.12);
+                    float closeRadius = .058 + .25 * saturate(remaining / 1.12);
                     float arc = abs(r - closeRadius + .011 * sin(spin*3 + age*8));
                     float arc2 = abs(r - closeRadius*1.43 + .014 * cos(spin*4 - age*9));
                     float edgeA = (1 - smoothstep(.001,.012,arc)) * saturate(sin(angle*3+age*6));
                     float edgeB = (1 - smoothstep(.001,.008,arc2)) * saturate(cos(angle*5-age*5));
                     float braid = (edgeA + edgeB*.61)*_Cue.y*(.73-.52*hold);
+                    // A single narrow glint sits on the actual rim, ribbon or receipt.
+                    float glint = hold*(1-smoothstep(0,.058,abs(p.x)))*(1-smoothstep(0,.0038,abs(p.y)));
+                    braid += .67*glint;
                     float density = saturate((gather + braid + shade)*_Origin.w);
                     return half4(min(density, (tint*gather + gold*braid)*_Origin.w),density);
                 }

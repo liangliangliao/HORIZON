@@ -76,7 +76,7 @@ namespace Horizon.UI
             if(cinemaTension==null || !cinemaTension.Enabled) return;
             // Some Major events have no Charge cue. Start their short ramp from
             // the same clock, once, without adding time to the authored movie.
-            if(!tensionOpeningCharged && cinemaTension.OpeningHold && time>=cinemaTension.ChargeAt)
+            if(!moviePlan.RecordedEcho && !tensionOpeningCharged && cinemaTension.OpeningHold && time>=cinemaTension.ChargeAt)
             {
                 tensionOpeningCharged=true;
                 if(!preferences.reducedMotion && !paused && time<cinemaTension.FirstHold)

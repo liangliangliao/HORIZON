@@ -5,10 +5,10 @@ namespace Horizon.Game
 {
     public sealed class PracticeRewardCinematic
     {
-        public const float ReleaseTime = 4.80f;
+        public const float ReleaseTime = 7.20f;
         public const float PrizeTime = ReleaseTime + EnergyRelease.PrizeDelay;
         public const float GainTime = PrizeTime + .40f;
-        public const float HoldTime = ReleaseTime - .19f;
+        public const float HoldTime = ReleaseTime - RevealRhythm.Silence;
         public const float LandingTime = PrizeTime + 1.48f;
         public const float CostTime = PrizeTime + 2.18f;
         public const float Duration = PrizeTime + 3.55f;
@@ -105,7 +105,7 @@ namespace Horizon.Game
             float first = ImmersiveMotion.Crest(pose, .77f, LatchBeats[0], 1.93f);
             float second = ImmersiveMotion.Crest(pose, 2.02f, LatchBeats[1], 3.11f);
             float third = ImmersiveMotion.Crest(pose, 3.16f, LatchBeats[2], 4.19f);
-            float brace = Window(pose, 4.00f, HoldTime);
+            float brace = Window(pose, RevealRhythm.At(3,false)-.38f, HoldTime);
             float charge = RevealRhythm.Charge(time,false);
             float lidStrain = age < 0 ? .065f * first + .13f * second + .20f * third + .10f * brace :
                 .10f * (1 - Window(age, 0, .095f));
