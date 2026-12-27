@@ -198,3 +198,30 @@ test('Azure deployment count and names are bounded', async t => {
     assert.equal((await f.post(body('azure'))).status, 503); assert.equal(f.calls.length, 0);
   }
 });
+
+const planRequest = provider => ({provider,context:{goal:'自考会计',recentPattern:'每周六小时，按阶段安排',evidence:['零基础'],purpose:'GoalPlan'}});
+const proposed = { steps: ['核对专业', '试做试题', '整理错题'].map(title =>
+  ({title,stage:'起步',when:'第 1 周',action:'先找官方说明，再核对实际情况',proof:'一份清单',kind:'verify',finished:true})), reward:999 };
+
+test('goal plans carry the editable brief, never award progress, on both transports', async t => {
+  for (const provider of ['deepseek','azure']) {
+    const f = await fixture(t, { fetchImpl: async (url, request) => {
+      const payload = JSON.parse(request.body);
+      assert.match(payload.messages[0].content, /steps/);
+      assert.match(payload.messages[1].content, /每周六小时/);
+      assert.equal(payload.max_tokens ?? payload.max_completion_tokens, 6000);
+      return upstream(proposed);
+    } });
+    const r = await f.post(planRequest(provider));
+    assert.equal(r.status,200);
+    assert.deepEqual(await r.json(), {steps:proposed.steps.map(({finished,...step})=>step)});
+  }
+});
+
+test('goal plans reject invalid steps and oversized instructions', async t => {
+  const f = await fixture(t, { fetchImpl: async () => upstream({steps:[{}]}) });
+  assert.equal((await f.post(planRequest('deepseek'))).status,502);
+  const request = planRequest('deepseek');
+  request.context.recentPattern = 'a'.repeat(1201);
+  assert.equal((await f.post(request)).status,400);
+});

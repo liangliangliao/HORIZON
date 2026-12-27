@@ -70,18 +70,14 @@ namespace Horizon
 
         private void Start()
         {
-            if (archive.pendingFeedback != null) { ContinueRun(); return; }
-            if (archive.runs.Count == 0)
-            {
-                if (archive.active == null) ShowIntro();
-                else ContinueRun();
-            }
-            else ShowHome();
+            if (archive.goals.pending == GoalReveal.None && archive.pendingFeedback != null) ContinueRun();
+            else ShowGoals();
         }
 
         private void Update()
         {
             if (!Screen.safeArea.Equals(lastSafeArea)) ApplySafeArea();
+            if (!VisualPreferences.Paused && overlay == null && Application.isPlaying) goalTick?.Invoke(Time.unscaledDeltaTime);
             if (Input.GetKeyDown(KeyCode.Escape)) HandleBack();
             if (backRequested && !busy && overlay == null) { backRequested = false; ShowSettings(); }
             if (!storageNoticeShown && !busy && overlay == null && !string.IsNullOrEmpty(saveStore?.Notice)) ShowStorageNotice();
@@ -131,6 +127,10 @@ namespace Horizon
         {
             CancelAIRequest();
             viewGeneration++;
+            goalBack = null;
+            goalTick = null;
+            goalSettingsReturn = null;
+            if (world != null) world.EndGoalStage();
             journey = null;
             reviseAimButton = null;
             settingsVisible = false;
@@ -159,6 +159,7 @@ namespace Horizon
             View.Fill(root, "Black", Color.black, 0, 0, 1, 1);
             View.Label(root, "First question", "你想走向怎样的未来？", 51, Palette.Text,
                 TextAnchor.MiddleCenter, 0.08f, 0.48f, 0.92f, 0.59f);
+            View.Button(root, "Goals", "我的目标行动", ShowGoals, .14f,.61f,.86f,.692f,Amber,Night,36);
             View.Button(root, "Intro story chapters", "开始故事挑战", ShowChapterSelection,
                 0.14f, 0.36f, 0.86f, 0.44f, Palette.Mint, Palette.Ink, 36);
             View.Button(root, "Look", "自由探索一生", () => StartCoroutine(IntroSequence()),
@@ -242,8 +243,7 @@ namespace Horizon
             WalletButton(root);
             View.Label(root, "Logo", "H O R I Z O N", 57, Palette.Text,
                 TextAnchor.MiddleCenter, 0.08f, 0.82f, 0.92f, 0.91f);
-            View.Label(root, "Home line", "你走过的路，还在发光。", 35, Palette.Muted,
-                TextAnchor.MiddleCenter, 0.12f, 0.595f, 0.88f, 0.648f);
+            if (!IsPractice) View.Button(root, "Goals", "我的目标行动", ShowGoals,.12f,.612f,.88f,.697f,Amber,Night,35);
             View.Button(root, "Continue", "继续一生", ContinueRun, 0.12f, 0.245f, 0.88f, 0.317f,
                 Palette.Mint, Palette.Ink, 37);
             View.Button(root, "Map", "时间地图", () => ShowMap(false), 0.12f, 0.154f, 0.49f, 0.23f,

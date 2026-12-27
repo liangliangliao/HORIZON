@@ -68,6 +68,7 @@ namespace Horizon
 
         private void HandleBack()
         {
+            if (overlay == null && goalBack != null) { goalBack(); return; }
             if (busy) { backRequested = true; return; }
             if (overlay != null)
             {
@@ -150,7 +151,7 @@ namespace Horizon
 
         private void RenderBackupTools()
         {
-            SettingsPanel("把走过的人生留好", "备份包含时间地图、星尘、进行中的一天与阅读位置。");
+            SettingsPanel("把走过的人生留好", "备份含目标、计划提示词、实践记录及人生进度，请妥善保管。");
             View.Label(overlay, "Backup summary", "已收藏 " + archive.runs.Count + " 段人生\n" +
                 (archive.active == null ? "此刻没有进行中的人生" : "正在第 " + archive.active.day + " 天") +
                 " · 星尘 " + archive.wallet.stardust, 34, Palette.Mint, TextAnchor.MiddleLeft,

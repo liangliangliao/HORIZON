@@ -123,6 +123,14 @@ namespace Horizon
         private void LeaveAISettings()
         {
             CancelAIRequest(); aiDraft = null;
+            if (goalSettingsReturn != null)
+            {
+                var back = goalSettingsReturn;
+                goalSettingsReturn = null;
+                CloseSettings();
+                back();
+                return;
+            }
             if (aiSettingsReturnToFuture) { aiSettingsReturnToFuture = false; CloseSettings(); ShowFutureSelfDialogue(); }
             else RenderSettings();
         }

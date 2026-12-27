@@ -8,6 +8,7 @@ namespace Horizon
     [Serializable]
     public sealed partial class ArchiveData
     {
+        public GoalPortfolio goals = new GoalPortfolio();
         public List<RunRecord> runs = new List<RunRecord>();
         public RunSnapshot active;
         public bool seenFirstEcho;
@@ -30,6 +31,8 @@ namespace Horizon
 
         public void Repair()
         {
+            if (goals == null) goals = new GoalPortfolio();
+            goals.Repair();
             if (runs == null) runs = new List<RunRecord>();
             if (wallet == null) wallet = new RewardWallet();
             if (preferences == null || preferences.version < 1) preferences = new PlayerPreferences();

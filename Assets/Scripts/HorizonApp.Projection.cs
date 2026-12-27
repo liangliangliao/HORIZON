@@ -49,7 +49,7 @@ namespace Horizon
             sky.raycastTarget = false;
             sky.SetAllDirty();
             journey = View.Rect(parent, "Traveller", 0, 0.45f, 1, 1).gameObject.AddComponent<JourneyGraphic>();
-            journey.Place(session.Aim);
+            journey.Place(session?.Aim ?? FutureAim.Unset);
         }
 
         private static void SkyTitle(Transform parent, string caption, string title)
@@ -335,7 +335,7 @@ namespace Horizon
             float h = four ? 0.079f : 0.091f;
             View.Fill(root, "Menu line", Rule, 0.05f, h - 0.001f, 0.95f, h);
             bool hub = session.UsesMasterRules && (session.RunNumber >= 2 || session.Day >= 3);
-            int count = hub ? 4 : 3;
+            int count = (hub ? 4 : 3) + (IsPractice ? 0 : 1);
             void Menu(int i, string id, string title, Mark shape, Action go)
             {
                 var entry = Hit(root, id, go, (float)i / count, 0, (i + 1f) / count, h).transform;
@@ -345,6 +345,7 @@ namespace Horizon
             Menu(0, "Future plans", "回声 " + PlayGuide.Scheduled(session).Count, Mark.Echo, () => { schedulePage = 0; ShowFutureSchedule(); });
             Menu(1, "Map", "时间地图", Mark.Map, () => ShowMap(true));
             if (hub) Menu(2, "Master hub", "我与想象", Mark.Compass, ShowMasterHub);
+            if (!IsPractice) Menu(count - 2, "Goals", "目标行动", Mark.Feather, ShowGoals);
             Menu(count - 1, "How to play", "帮助", Mark.Help, ShowPlayOptions);
         }
     }

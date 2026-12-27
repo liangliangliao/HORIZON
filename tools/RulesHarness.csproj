@@ -14,6 +14,7 @@
     <Compile Include="../Assets/Tests/Editor/JourneySceneTests.cs" />
     <Compile Include="../Assets/Tests/Editor/GameSessionTests.cs" />
     <Compile Include="../Assets/Tests/Editor/FutureProjectTests.cs" />
+    <Compile Include="../Assets/Tests/Editor/GoalPlanTests.cs" />
     <Compile Include="../Assets/Tests/Editor/BusinessRuleTests.cs" />
     <Compile Include="../Assets/Tests/Editor/CampaignCompletionTests.cs" />
     <Compile Include="../Assets/Tests/Editor/CausalPresentationTests.cs" />

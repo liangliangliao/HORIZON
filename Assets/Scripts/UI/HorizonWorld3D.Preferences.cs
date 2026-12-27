@@ -7,6 +7,7 @@ namespace Horizon.UI
     {
         public static bool ReducedMotion;
         public static bool Paused;
+        public static DrawTuning Draw = new DrawTuning(false, false);
     }
 
     public sealed partial class HorizonWorld3D
@@ -18,6 +19,7 @@ namespace Horizon.UI
         public void ApplyPreferences(PlayerPreferences value)
         {
             preferences = value ?? new PlayerPreferences();
+            VisualPreferences.Draw = new DrawTuning(preferences.reducedMotion, preferences.batterySaver);
             if (bloom != null)
             {
                 bloom.enabled = !preferences.batterySaver && bloom.IsSupported;
@@ -47,6 +49,7 @@ namespace Horizon.UI
         private void UpdateAudio()
         {
             if (audioSource != null) audioSource.mute = paused || !preferences.sound;
+            if (goalAudio != null) goalAudio.mute = paused || !preferences.sound;
             if (ambience != null) ambience.mute = paused || !preferences.sound || !preferences.ambience;
         }
     }

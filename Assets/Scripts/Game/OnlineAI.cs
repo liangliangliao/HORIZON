@@ -126,6 +126,12 @@ namespace Horizon.Game
         [Serializable] private sealed class OutputMessage { public string type, status; public OutputText[] content; }
         [Serializable] private sealed class ResponsesResult { public string status; public OutputMessage[] output; }
 
+        internal static int RequestTimeout(AISettings settings, NarrativeContext context) =>
+            context.Purpose == NarrativePurpose.GoalPlan ? 120 : Math.Max(5, Math.Min(45, settings.timeoutSeconds));
+        private static string Instruction(NarrativeContext context) =>
+            context.Purpose == NarrativePurpose.GoalPlan ? GoalPlanner.Instructions : SystemPrompt;
+        private static int Tokens(NarrativeContext context, int normal) =>
+            context.Purpose == NarrativePurpose.GoalPlan ? 6000 : normal;
         private static ContextBody Context(NarrativeContext context)
         { return new ContextBody { goal = context.Goal, recentPattern = context.RecentPattern, purpose = context.Purpose.ToString(), evidence = context.Evidence }; }
         private static string Endpoint(string raw)
@@ -153,13 +159,13 @@ namespace Horizon.Game
             }
             else
             {
-                var messages = new[] { new Message { role = "system", content = SystemPrompt },
+                var messages = new[] { new Message { role = "system", content = Instruction(context) },
                     new Message { role = "user", content = JsonUtility.ToJson(Context(context)) } };
                 if (settings.provider == AIProvider.DeepSeek)
                 {
                     url = Endpoint(settings.deepSeekEndpoint);
                     if (!url.EndsWith("/chat/completions", StringComparison.Ordinal)) url += "/chat/completions";
-                    body = JsonUtility.ToJson(new DeepSeekBody { model = Required(settings.deepSeekModel), messages = messages });
+                    body = JsonUtility.ToJson(new DeepSeekBody { max_tokens = Tokens(context, 900), model = Required(settings.deepSeekModel), messages = messages });
                     headers.Add("Authorization", "Bearer " + credential.Trim());
                 }
                 else
@@ -169,26 +175,26 @@ namespace Horizon.Game
                     return BuildAzure(settings, credential, context, deployments[0], AzureEndpoints.Resolve(settings).Modes[0]);
                 }
             }
-            return new AIRequest(url, body, headers, Math.Max(5, Math.Min(45, settings.timeoutSeconds)));
+            return new AIRequest(url, body, headers, RequestTimeout(settings, context));
         }
         public static void ValidateCredential(string credential)
         { if (string.IsNullOrWhiteSpace(credential) || credential.Length > 2048 || credential.Any(char.IsControl)) throw new AIException(AIError.Credentials); }
         public static AIRequest BuildAzure(AISettings settings, string credential, NarrativeContext context, string deployment, AzureAccessMode mode)
         {
             ValidateCredential(credential);
-            var messages = new[] { new Message { role = "system", content = SystemPrompt },
+            var messages = new[] { new Message { role = "system", content = Instruction(context) },
                 new Message { role = "user", content = JsonUtility.ToJson(Context(context)) } };
             string body = mode == AzureAccessMode.Responses ? JsonUtility.ToJson(new ResponsesBody {
-                model = Required(deployment), instructions = SystemPrompt, input = JsonUtility.ToJson(Context(context)) }) :
-                mode == AzureAccessMode.AzureOpenAI ? JsonUtility.ToJson(new AzureBody { messages = messages }) :
-                mode == AzureAccessMode.OpenAIV1 ? JsonUtility.ToJson(new AzureV1Body { model = Required(deployment), messages = messages }) :
-                JsonUtility.ToJson(new DeepSeekBody { model = Required(deployment), messages = messages });
+                model = Required(deployment), instructions = Instruction(context), max_output_tokens = Tokens(context, 1800), input = JsonUtility.ToJson(Context(context)) }) :
+                mode == AzureAccessMode.AzureOpenAI ? JsonUtility.ToJson(new AzureBody { max_completion_tokens = Tokens(context, 1800), messages = messages }) :
+                mode == AzureAccessMode.OpenAIV1 ? JsonUtility.ToJson(new AzureV1Body { max_completion_tokens = Tokens(context, 1800), model = Required(deployment), messages = messages }) :
+                JsonUtility.ToJson(new DeepSeekBody { max_tokens = Tokens(context, 900), model = Required(deployment), messages = messages });
             AzureEndpoint endpoint = AzureEndpoints.Resolve(settings);
             var headers = new Dictionary<string, string> { { "Content-Type", "application/json" }, { "api-key", credential.Trim() } };
             // Azure's inference SDK also uses Bearer API-key auth for serverless deployments.
             if (endpoint.Serverless) headers.Add("Authorization", "Bearer " + credential.Trim());
             return new AIRequest(endpoint.ChatUrl(mode, Required(deployment), settings.azureApiVersion), body, headers,
-                Math.Max(5, Math.Min(45, settings.timeoutSeconds)));
+                RequestTimeout(settings, context));
         }
         public static AIRequest BuildAzureModelList(AISettings settings, string credential)
         {
@@ -206,6 +212,19 @@ namespace Horizon.Game
             if (response.Body.Length > 65536) throw new AIException(AIError.InvalidContent);
         }
         public static PersonalContent Read(AIResponse response, AIProvider provider, AIConnection connection)
+        {
+            try
+            {
+                string content = ReadJson(response, connection);
+                PersonalContent result = JsonUtility.FromJson<PersonalContent>(content);
+                if (result == null || !Valid(result.futureSelfLine, 600) || !Valid(result.quest, 140) || !Valid(result.patternExplanation, 700)) throw new AIException(AIError.InvalidContent);
+                result.generatedByAI = true; result.source = provider == AIProvider.DeepSeek ? "DeepSeek" : "Azure OpenAI"; result.status = "在线内容";
+                return result;
+            }
+            catch (AIException) { throw; }
+            catch (Exception) { throw new AIException(AIError.InvalidContent); }
+        }
+        public static string ReadJson(AIResponse response, AIConnection connection)
         {
             CheckStatus(response);
             try
@@ -232,10 +251,7 @@ namespace Horizon.Game
                 content = content.Trim();
                 if (content.StartsWith("```", StringComparison.Ordinal))
                 { int line = content.IndexOf('\n'); if (line < 0 || !content.EndsWith("```", StringComparison.Ordinal)) throw new AIException(AIError.InvalidContent); content = content.Substring(line + 1, content.Length - line - 4).Trim(); }
-                PersonalContent result = JsonUtility.FromJson<PersonalContent>(content);
-                if (result == null || !Valid(result.futureSelfLine, 600) || !Valid(result.quest, 140) || !Valid(result.patternExplanation, 700)) throw new AIException(AIError.InvalidContent);
-                result.generatedByAI = true; result.source = provider == AIProvider.DeepSeek ? "DeepSeek" : "Azure OpenAI"; result.status = "在线内容";
-                return result;
+                return content;
             }
             catch (AIException) { throw; }
             catch (Exception) { throw new AIException(AIError.InvalidContent); }
@@ -251,25 +267,50 @@ namespace Horizon.Game
         private readonly IAITransport transport;
         public OnlineContentAdapter(AISettings settings, string credential, IAITransport transport)
         { this.settings = settings.Copy(); this.credential = credential; this.transport = transport; }
-        public async Task<PersonalContent> Personalize(NarrativeContext context, CancellationToken cancellation)
+        public Task<PersonalContent> Personalize(NarrativeContext context, CancellationToken cancellation)
+        {
+            return Request(context, cancellation, (response, deployment, mode) =>
+            {
+                var result = AIProtocol.Read(response, settings.provider, settings.connection);
+                if (deployment != null)
+                {
+                    result.source = AzureEndpoints.ModelLabel(settings, deployment);
+                    result.status = "在线内容 · " + AzureEndpoints.ModeLabel(mode);
+                }
+                return result;
+            });
+        }
+
+        public Task<GoalPlan> Plan(string goal, string situation, string prompt, CancellationToken cancellation)
+        {
+            var context = GoalPlanner.Request(goal, situation, prompt);
+            return Request(context, cancellation, (response, deployment, mode) =>
+                GoalPlanner.Parse(context, AIProtocol.ReadJson(response, settings.connection),
+                    deployment != null ? AzureEndpoints.ModelLabel(settings, deployment) :
+                    settings.provider == AIProvider.DeepSeek ? "DeepSeek" : "Azure OpenAI"));
+        }
+
+        private async Task<T> Request<T>(NarrativeContext context, CancellationToken cancellation,
+            Func<AIResponse, string, AzureAccessMode, T> read)
         {
             cancellation.ThrowIfCancellationRequested();
             using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellation))
             {
-                timeout.CancelAfter(TimeSpan.FromSeconds(Math.Max(5, Math.Min(45, settings.timeoutSeconds))));
+                timeout.CancelAfter(TimeSpan.FromSeconds(AIProtocol.RequestTimeout(settings, context)));
                 try
                 {
                     if (settings.provider == AIProvider.AzureOpenAI && settings.connection == AIConnection.Direct)
-                        return await AzurePersonalize(context, timeout.Token);
+                        return await AzureRequest(context, timeout.Token, read);
                     AIResponse response = await transport.Send(AIProtocol.Build(settings, credential, context), timeout.Token);
-                    timeout.Token.ThrowIfCancellationRequested(); return AIProtocol.Read(response, settings.provider, settings.connection);
+                    timeout.Token.ThrowIfCancellationRequested(); return read(response, null, AzureAccessMode.Auto);
                 }
                 catch (OperationCanceledException) { cancellation.ThrowIfCancellationRequested(); throw new AIException(AIError.Timeout); }
                 catch (AIException) { throw; }
                 catch (Exception) { throw new AIException(AIError.Network); }
             }
         }
-        private async Task<PersonalContent> AzurePersonalize(NarrativeContext context, CancellationToken cancellation)
+        private async Task<T> AzureRequest<T>(NarrativeContext context, CancellationToken cancellation,
+            Func<AIResponse, string, AzureAccessMode, T> read)
         {
             AIProtocol.ValidateCredential(credential);
             AzureEndpoint endpoint = AzureEndpoints.Resolve(settings);
@@ -286,9 +327,7 @@ namespace Horizon.Game
                     AIResponse response = await transport.Send(AIProtocol.BuildAzure(settings, credential, context, deployment, mode), cancellation);
                     cancellation.ThrowIfCancellationRequested();
                     if (AzureEndpoints.PathOrDeploymentMissing(response)) continue;
-                    PersonalContent result = AIProtocol.Read(response, settings.provider, settings.connection);
-                    result.source = AzureEndpoints.ModelLabel(settings, deployment);
-                    result.status = "在线内容 · " + AzureEndpoints.ModeLabel(mode); return result;
+                    return read(response, deployment, mode);
                 }
             throw new AIException(AIError.Deployment);
         }

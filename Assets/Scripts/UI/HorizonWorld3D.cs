@@ -242,7 +242,7 @@ namespace Horizon.UI
 
         private void Update()
         {
-            if (WorldCamera == null || paused) return;
+            if (WorldCamera == null || paused || goalStage != null) return;
             UpdateInsight();
             float dt = Time.unscaledDeltaTime;
             shake = Mathf.MoveTowards(shake, 0, dt * 0.32f);

@@ -6,14 +6,14 @@ using System.Threading.Tasks;
 
 namespace Horizon.Game
 {
-    public enum NarrativePurpose { FutureSelf, PersonalQuest, Pattern, Imagination, Knowledge, Npc }
+    public enum NarrativePurpose { FutureSelf, PersonalQuest, Pattern, Imagination, Knowledge, Npc, GoalPlan }
     public sealed class NarrativeContext
     {
         public readonly string Goal, RecentPattern;
         public readonly string[] Evidence;
         public readonly NarrativePurpose Purpose;
         public NarrativeContext(string goal, string pattern, IEnumerable<string> evidence, NarrativePurpose purpose = NarrativePurpose.FutureSelf)
-        { Goal = AIText.Bound(goal, 300); RecentPattern = AIText.Bound(pattern, 400);
+        { Goal = AIText.Bound(goal, 300); RecentPattern = AIText.Bound(pattern, purpose == NarrativePurpose.GoalPlan ? 1200 : 400);
             if (!Enum.IsDefined(typeof(NarrativePurpose), purpose)) throw new ArgumentException("Unknown narrative purpose."); Purpose = purpose;
             Evidence = (evidence ?? Array.Empty<string>()).TakeLastPortable(6).Select(x => AIText.Bound(x, 180)).ToArray(); }
         public static NarrativeContext From(GameSession life, string goal = "")
