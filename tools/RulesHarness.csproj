@@ -10,6 +10,8 @@
     <PackageReference Include="NUnitLite" Version="3.14.0" />
     <Compile Include="../Assets/Scripts/Game/*.cs" />
     <Compile Include="RulesHarness/*.cs" />
+    <Compile Include="../Assets/Scripts/UI/JourneyScene.cs" />
+    <Compile Include="../Assets/Tests/Editor/JourneySceneTests.cs" />
     <Compile Include="../Assets/Tests/Editor/GameSessionTests.cs" />
     <Compile Include="../Assets/Tests/Editor/FutureProjectTests.cs" />
     <Compile Include="../Assets/Tests/Editor/BusinessRuleTests.cs" />

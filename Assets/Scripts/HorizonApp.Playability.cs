@@ -46,7 +46,7 @@ namespace Horizon
         private void ShowPlayOptions()
         {
             MasterPage("Play help", "从设想到行动");
-            View.Label(overlay, "Playable rules", "先选想走向的未来，可以随时改写。\n点开行动查看代价，点金色按钮度过一天。\n顺着方向迈一步，明天可能有新机会。\n长按远方凝视，点时间地图回看走过的路。", 38,
+            View.Label(overlay, "Playable rules", "按住方向抬手，松开把光投向远方。\n点开行动看代价。按住金色按钮蓄势，松手迈步，移开取消。也可以直接轻点。\n你可以走向未来的自己，也能改走另一条路。\n长按远方凝视，点时间地图回看走过的路。", 38,
                 Palette.Text, TextAnchor.MiddleLeft, 0.075f, 0.45f, 0.925f, 0.84f);
             View.Button(overlay, "Read guide", "看看操作与目标说明", ShowPlayGuide, 0.075f, 0.32f, 0.925f, 0.405f, Palette.Panel, Palette.Text, 32);
             View.Button(overlay, "Practice life", IsPractice ? "返回原人生" : "自由练习 · 原人生会保留", IsPractice ? (Action)ExitPractice : StartPractice,

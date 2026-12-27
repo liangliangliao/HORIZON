@@ -131,6 +131,8 @@ namespace Horizon
         {
             CancelAIRequest();
             viewGeneration++;
+            journey = null;
+            reviseAimButton = null;
             settingsVisible = false;
             SetPaused(false);
             if (world != null) world.Focus(false);
@@ -603,12 +605,26 @@ namespace Horizon
             Haptic();
             if (!archive.preferences.reducedMotion)
             {
-                var veil = View.Fill(root, "Cross the horizon", Color.clear, 0, 0, 1, 1);
-                for (float t = 0; t < 1; t += Time.unscaledDeltaTime / 0.32f)
-                {
-                    veil.color = Color.Lerp(Color.clear, Night, t);
-                    yield return null;
-                }
+                JourneyBeat path = JourneyScene.ForAction(session.Aim, card);
+                float start = journey == null ? 0 : journey.ResumeTime(path, session.Aim);
+                Clear(true);
+                busy = true;
+                int generation = viewGeneration;
+                DrawValley(root);
+                journey.Play(path, session.Aim, start);
+                SkyTitle(root, "投 身 此 刻", session.Aim == FutureAim.Unset ?
+                    "我选择了今天的行动" : FutureProject.Title(session.Aim));
+                View.Label(root, "Action day", "第 " + session.Day + " 天  ·  我选择", 36, Amber,
+                    TextAnchor.MiddleCenter, 0.06f, 0.34f, 0.94f, 0.42f);
+                View.Label(root, "My action", card.Name, 68, Paper,
+                    TextAnchor.MiddleCenter, 0.045f, 0.25f, 0.955f, 0.34f);
+                View.Label(root, "Step", path == JourneyBeat.Turn ? "今天，我走向了别处。" : "我向想象中的自己迈出了一步。",
+                    36, Mist, TextAnchor.MiddleCenter, 0.03f, 0.17f, 0.97f, 0.25f);
+                View.Label(root, "Skip hint", "轻点跳过动画", 28, Mist, TextAnchor.MiddleCenter, 0, 0.033f, 1, 0.10f);
+                bool skip = false;
+                Hit(root, "Skip steps", () => skip = true, 0, 0, 1, 1);
+                while (generation == viewGeneration && !skip && !journey.Arrived) yield return null;
+                if (generation != viewGeneration) yield break;
             }
             if (session.CompletedRun != null)
             {

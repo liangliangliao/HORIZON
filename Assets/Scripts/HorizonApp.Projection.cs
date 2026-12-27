@@ -36,6 +36,9 @@ namespace Horizon
             return button;
         }
 
+        private JourneyGraphic journey;
+        private GameObject reviseAimButton;
+
         private void DrawValley(Transform parent)
         {
             View.Fill(parent, "Night", Night, -1, -1, 2, 2);
@@ -45,6 +48,8 @@ namespace Horizon
                 archive.wallet.theme == 2 ? new Color(0.86f, 0.83f, 1) : Color.white;
             sky.raycastTarget = false;
             sky.SetAllDirty();
+            journey = View.Rect(parent, "Traveller", 0, 0.45f, 1, 1).gameObject.AddComponent<JourneyGraphic>();
+            journey.Place(session.Aim);
         }
 
         private static void SkyTitle(Transform parent, string caption, string title)
@@ -69,10 +74,11 @@ namespace Horizon
             if (!choosing && !locked)
             {
                 var edit = Hit(root, "Revise aim", ReviseAim, 0.31f, 0.757f, 0.69f, 0.815f).transform;
+                reviseAimButton = edit.gameObject;
                 Icon(edit, Mark.Pen, Amber, 0.28f, 0.5f, 0.115f, 0.45f);
                 View.Label(edit, "Revise label", "改写方向", 32, Amber, TextAnchor.MiddleCenter, 0.36f, 0, 0.82f, 1);
             }
-            else View.Label(root, "Projection hint", locked ? "想换一条路，仍可解锁决定" : "先想象一个方向，随时可以改写", 33, Mist,
+            else View.Label(root, "Projection hint", locked ? "想换一条路，仍可解锁决定" : archive.preferences.reducedMotion ? "先想象一个方向，随时可以改写" : "轻点选方向，或按住抬手、松开投射", 33, Mist,
                 TextAnchor.MiddleCenter, 0.05f, 0.769f, 0.95f, 0.814f);
 
             var hold = View.Fill(root, "Hold future", Color.clear, 0, 0.53f, 1, 0.754f, true);
@@ -150,19 +156,22 @@ namespace Horizon
         {
             View.Label(parent, "Direction prompt", session.Aim == FutureAim.Unset ? "我想…" : "现在，我想…",
                 46, Paper, TextAnchor.MiddleLeft, 0.065f, 0.346f, 0.65f, 0.407f);
-            View.Label(parent, "Projection cost", "设想不消耗时间", 30, Mist, TextAnchor.MiddleRight, 0.52f, 0.346f, 0.935f, 0.407f);
+            Text hint = View.Label(parent, "Projection cost", "设想不消耗时间", 30, Mist, TextAnchor.MiddleRight, 0.52f, 0.346f, 0.935f, 0.407f);
             for (int i = 0; i < 3; i++)
             {
                 FutureAim aim = (FutureAim)(i + 1);
                 Mark icon = aim == FutureAim.Create ? Mark.Feather : aim == FutureAim.Connect ? Mark.Together : Mark.Moon;
                 Color accent = aim == FutureAim.Create ? Amber : aim == FutureAim.Connect ? Palette.Mint : Lilac;
-                DrawRow(parent, "Aim " + aim, i, 3, icon, accent, FutureProject.Title(aim).Substring(2),
+                Button row = DrawRow(parent, "Aim " + aim, i, 3, icon, accent, FutureProject.Title(aim).Substring(2),
                     FutureProject.Invitation(aim), session.Aim == aim ? "当前" : "", () =>
                     {
                         if (busy || (overlay != null && overlay != parent) || !session.TrySetAim(aim)) return;
+                        float start = journey.ResumeTime(JourneyBeat.Cast, aim);
                         PersistMasterAction();
                         BuildBoard();
+                        if (journey != null) journey.Play(JourneyBeat.Cast, aim, start);
                     });
+                BindPress(row, JourneyBeat.Cast, aim, hint);
             }
         }
 
@@ -197,12 +206,22 @@ namespace Horizon
             }
         }
 
-        private static void DrawRow(RectTransform parent, string name, int index, int count, Mark icon, Color tint,
+        private void BindPress(Button button, JourneyBeat beat, FutureAim aim, Text hint)
+        {
+            var press = button.gameObject.AddComponent<JourneyPress>();
+            press.Scene = journey;
+            press.Beat = beat;
+            press.Aim = aim;
+            press.Hint = hint;
+        }
+
+        private static Button DrawRow(RectTransform parent, string name, int index, int count, Mark icon, Color tint,
             string title, string description, string tag, Action click)
         {
             float height = count == 4 ? 0.076f : 0.085f;
             float top = (count == 4 ? 0.383f : 0.347f) - index * height;
-            var row = Hit(parent, name, click, 0.05f, top - height, 0.95f, top).transform;
+            Button button = Hit(parent, name, click, 0.05f, top - height, 0.95f, top);
+            var row = button.transform;
             if (index > 0) View.Fill(row, "Divider", Rule, 0.158f, 0.992f, 0.98f, 1);
             var glow = View.Rect(row, "Glow", -0.016f, 0.035f, 0.158f, 0.965f).gameObject.AddComponent<SoftGlowGraphic>();
             glow.raycastTarget = false;
@@ -213,6 +232,7 @@ namespace Horizon
             if (!string.IsNullOrEmpty(tag))
                 View.Label(row, "When", tag, 28, tint, TextAnchor.MiddleRight, 0.71f, 0.46f, 0.918f, 0.905f);
             Icon(row, Mark.Arrow, Mist, 0.966f, 0.50f, 0.046f, 0.43f);
+            return button;
         }
 
         private string ActionVerb(CardSpec card)
@@ -289,6 +309,16 @@ namespace Horizon
                 else CommitAction(card.Id);
             }, 0.393f, 0.024f, 0.935f, 0.099f, Amber, Night, 37);
             act.interactable = available || rehearsal;
+            if (available && !rehearsal)
+            {
+                BindPress(act, JourneyScene.ForAction(session.Aim, card), session.Aim, act.GetComponentInChildren<Text>());
+                if (reviseAimButton != null && !archive.preferences.reducedMotion)
+                {
+                    reviseAimButton.SetActive(false);
+                    View.Label(page, "Step hint", "轻点金色按钮，或按住蓄势、松开迈步", 31, Amber,
+                        TextAnchor.MiddleCenter, 0.05f, 0.769f, 0.95f, 0.814f);
+                }
+            }
         }
 
         private void DrawDecision()

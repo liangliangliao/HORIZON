@@ -22,6 +22,19 @@
 - **他人和责任**。互读意味着也要读对方的文字。替班让另一个人能安排自己的时间。来信和批注把他人的处境带回画面。游戏不会给选择贴上道德等级。
 - **存在先于本质**。时间地图把每一天的“那时我想”和“我做了”放在一起。结局回顾方向的变化和真实足迹。原有三道门只衡量这次展示的准备情况。
 
+## 手指和旅人的动作
+
+| 手指动作 | 眼前发生的事 | 何时记入存档 |
+| --- | --- | --- |
+| 按住一个方向 | 旅人抬手，光聚到指尖 | 仍可以移开手指取消 |
+| 在原处松开 | 光飞向山谷，在远处显出一个可能的自己 | 保存方向，时间和资源保持不变 |
+| 按住金色行动按钮 | 旅人屈膝，脚下照亮最初几级台阶 | 仍可以移开手指取消 |
+| 在原处松开 | 旅人踏上光路，跑向远方或走上岔路 | 立即记录行动、费用和回声，再播放动画 |
+
+直接轻点也会自动完成抬手或蓄势。金色羽笔代表作品，两道薄荷色星光交织成同行的双星，紫色月牙代表留白。投影停在远处，旅人仍在原地。玩家当天的行动延续方向时，两个人影在终点重合。若决定去做别的事，旅人走向另一处，先前的投影依然可见。比如想做作品时仍可以去休息。互读初稿既能推进自己的作品，也能支持另一个人。
+
+轻点迈步画面可以跳过动画。退出再进会从已保存的结果继续。设置里的“减弱动效”会保留静态旅人和远方标记，直接进入当日结果。
+
 ## 手机上怎样玩
 
 1. 在远景下方点一句“我想……”。想法会留在天际线上方，点“改写方向”即可重选。
@@ -42,5 +55,7 @@
 
 - 规则入口在 `Assets/Scripts/Game/FutureProject.cs`。当前方向随 `RunSnapshot` 保存，落在每次实际行动上的方向由 `ActionRecord` 保存。旧记录默认未设方向，不会凭空补写过去。
 - 主界面在 `Assets/Scripts/HorizonApp.Projection.cs`。远景使用 `Assets/Resources/FutureValley.png`，状态、星线与图标均由 uGUI 绘制。原有 3D 演出用于行动、回声和结局等场景。
-- 在根目录运行 `dotnet run --project tools/RulesHarness.csproj -- --test=Horizon.Tests.FutureProjectTests` 可单测规则。第 8 天的例子见 `AskingForAdviceInTheSameSituationCanLeadToDifferentTomorrows`，使用第二局短局、种子 6，同一份进度分两次行动。
+- 动作时序与光路几何在 `Assets/Scripts/UI/JourneyScene.cs`。角色、围巾与光效共用一张 2048 × 2048 图集。每个格子为 256 × 256，脚下的锚点为 (148, 234)。`JourneyGraphic` 负责绘制，`JourneyPress` 仅驱动预备动作。已有的按钮继续处理最终确认。
+- `Assets/Resources/JourneyAtlas.png` 已随工程提供。仅在修改人物动作时才需要在装有 `@napi-rs/canvas@0.1.100` 的 Node.js 环境下运行 `node tools/draw_traveller.cjs` 重绘图集。
+- 在根目录运行 `dotnet run --project tools/RulesHarness.csproj -- --test=Horizon.Tests.FutureProjectTests,Horizon.Tests.JourneySceneTests` 可检查投射、迈步、岔路和次日机会。第 8 天的例子见 `AskingForAdviceInTheSameSituationCanLeadToDifferentTomorrows`，使用第二局短局、种子 6，同一份进度分两次行动。
 - 在 Unity 2022.3.22f1 中打开 `Assets/Scenes/Boot.unity`，按竖屏比例运行。用 Test Runner 的 EditMode 运行 `PhoneProjectionAndActionThroughEventSystemCommitExactlyOnce`，检查点按、改写、取消、重复提交和次日机会。

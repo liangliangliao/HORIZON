@@ -107,7 +107,7 @@ namespace Horizon
             SettingRow(0, "声音", "行动与回声的提示音", p.sound, () => p.sound = !p.sound);
             SettingRow(1, "环境音乐", "安静的地平线与未来站", p.ambience, () => p.ambience = !p.ambience);
             SettingRow(2, "震动", "行动和回声抵达时的触感", p.haptics, () => p.haptics = !p.haptics);
-            SettingRow(3, "减弱动效", "关闭闪屏与镜头抖动，减少粒子", p.reducedMotion, () => p.reducedMotion = !p.reducedMotion);
+            SettingRow(3, "减弱动效", "跳过投射与迈步，关闭闪屏与抖动", p.reducedMotion, () => p.reducedMotion = !p.reducedMotion);
             SettingRow(4, "省电画质", "30帧，关闭光晕与实时阴影", p.batterySaver, () => p.batterySaver = !p.batterySaver);
             View.Button(overlay, "Life backups", "备份 / 导入人生", RenderBackupTools,
                 0.075f, 0.269f, 0.49f, 0.332f, Palette.Panel, Palette.Text, 24);

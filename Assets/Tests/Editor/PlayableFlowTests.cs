@@ -386,7 +386,7 @@ namespace Horizon.Tests
             Assert.AreEqual(1, session.Day);
             Assert.IsTrue(session.HasChosen);
             int balance = archive.wallet.stardust;
-            yield return new WaitForSecondsRealtime(1);
+            yield return WaitForInput(app);
             Assert.IsNotNull(archive.pendingFeedback, "Results must wait for the player.");
             Assert.AreEqual(1, session.Day);
             yield return Capture(app, "02-action-result");
@@ -441,7 +441,7 @@ namespace Horizon.Tests
             Assert.IsFalse(session.CanPredict);
             OpenAction(app, session.Hand[2].Id);
             ButtonNamed(app, "Act now").onClick.Invoke();
-            yield return new WaitForSecondsRealtime(1);
+            yield return WaitForInput(app);
             ButtonNamed(app, "Continue result").onClick.Invoke();
             yield return new WaitForSecondsRealtime(1.2f);
             ButtonNamed(app, "Next station beat").onClick.Invoke();
@@ -479,7 +479,7 @@ namespace Horizon.Tests
             yield return new WaitForSecondsRealtime(0.5f);
             OpenAction(app, session.Hand[2].Id);
             ButtonNamed(app, "Act now").onClick.Invoke();
-            yield return new WaitForSecondsRealtime(3);
+            yield return WaitForInput(app);
             Assert.AreEqual(1, archive.runs.Count);
             Assert.IsNull(archive.active);
             Assert.AreEqual(FeedbackKind.Deadline, archive.pendingFeedback.kind);

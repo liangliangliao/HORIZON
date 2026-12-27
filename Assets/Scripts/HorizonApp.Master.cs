@@ -28,7 +28,11 @@ namespace Horizon
                 Palette.Muted, TextAnchor.MiddleCenter, 0.05f, 0.018f, 0.95f, 0.06f);
         }
         private void CloseMasterPage()
-        { CancelAIRequest(); if (overlay != null) { overlay.gameObject.SetActive(false); Destroy(overlay.gameObject); overlay = null; } }
+        {
+            CancelAIRequest();
+            if (overlay != null) { overlay.gameObject.SetActive(false); Destroy(overlay.gameObject); overlay = null; }
+            if (reviseAimButton != null) reviseAimButton.SetActive(true);
+        }
         private RectTransform MasterPage(string name, string title, Action back = null)
         {
             CloseMasterPage(); overlay = View.Rect(root, name, 0, 0, 1, 1);
