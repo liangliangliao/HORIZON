@@ -110,7 +110,8 @@ namespace Horizon.Tests
 
         // Use the runtime stage, overlay and clocks. Frames are sampled by elapsed
         // time so software rendering speed on the CI machine cannot change the cut.
-        [UnityTest]
+        // Only this test renders hundreds of frames on the Linux software GPU.
+        [UnityTest, NUnit.Framework.Timeout(1200000)]
         public IEnumerator CaptureGoalStageAndBothOriginalRenderers()
         {
             yield return new EnterPlayMode();
@@ -168,16 +169,22 @@ namespace Horizon.Tests
             }
             try
             {
-                Still("start");Tap("Testing example");Still("prompt");Tap("Local plan");Still("map");
-                Tap("Adopt plan");Still("today");Tap("Current action");Still("step");
+                Still("start");Tap("Accounting example");Tap("Local plan");Still("accounting");Tap("Adopt plan");
+                Tap("New goal");Type("Goal title","从零基础到独立胜任软件测试工程师");Type("Situation","零基础，每周 6 小时");
+                Still("prompt");Tap("Local plan");Still("map");Tap("Adopt plan");
+                Tap("All goals");Still("goals");Tap("Select goal 1");Still("today");Tap("Current action");Still("step");
                 var bank=GoalFilms.Read(GoalPlanTests.Asset("Films"));
+                var examples=archive.goals.Selected.steps.Concat(GoalPlanTests.Example("Accounting").steps)
+                    .Select(step=>step.task).ToArray();
                 foreach(var film in bank.scenes)
                 {
-                    Call("PlayGoalFilm",film,(Action)(()=>{}));
+                    string title=examples.FirstOrDefault(task=>task.kind==film.id)?.title ??
+                        (film.id=="care"?"陪家人走一段路":film.id=="recover"?"停下来做一次呼吸练习":"每天走完一公里");
+                    Call("PlayGoalFilm",film,title,(Action)(()=>{}));
                     var tick=Get<Action<float>>("goalTick");Set("goalTick",null);
                     if(film.id=="project" || film.id=="practice" || film.id=="cooperate")
                         yield return Movie(film.duration,tick);
-                    Call("PlayGoalFilm",film,(Action)(()=>{}));
+                    Call("PlayGoalFilm",film,title,(Action)(()=>{}));
                     tick=Get<Action<float>>("goalTick");Set("goalTick",null);
                     tick(film.duration*.52f);
                     Still(film.id);
@@ -189,7 +196,9 @@ namespace Horizon.Tests
                 {
                     var step=plan.Next;
                     archive.goals.Start(step);
-                    Assert.True(archive.goals.Record(step,"已核对并记录本步的实际结果",new DateTime(2026,1,1).AddDays(i)));
+                    string trace=i==plan.steps.Count-1?"提交了测试报告和可复现的回归脚本":
+                        i==plan.steps.Count-2?"和同伴确认了发布前要修的两个缺陷":"已核对并记录本步的实际结果";
+                    Assert.True(archive.goals.Record(step,trace,new DateTime(2026,1,1).AddDays(i)));
                     archive.goals.Acknowledge(plan,GoalReveal.Immediate);
                     if(archive.goals.pending!=GoalReveal.None) archive.goals.Acknowledge(plan,archive.goals.pending);
                 }
@@ -201,12 +210,9 @@ namespace Horizon.Tests
                     tick(.37f);Still(phase+"-impact");
                     tick(2.64f);Still(phase+"-slot");
                     tick(receipt.Duration);Still(phase+"-receipt");
-                    if(phase!=GoalReveal.Echo)
-                    {
-                        Call("PlayGoalReveal",plan,receipt.Index,phase,true,(Action)(()=>{}));
-                        tick=Get<Action<float>>("goalTick");Set("goalTick",null);
-                        yield return Movie(receipt.Duration,tick);
-                    }
+                    Call("PlayGoalReveal",plan,receipt.Index,phase,true,(Action)(()=>{}));
+                    tick=Get<Action<float>>("goalTick");Set("goalTick",null);
+                    yield return Movie(receipt.Duration,tick);
                     Assert.AreEqual(GoalReveal.None,archive.goals.pending);
                     yield return null;
                 }

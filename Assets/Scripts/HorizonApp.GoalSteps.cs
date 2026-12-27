@@ -49,12 +49,11 @@ namespace Horizon
         private void PlanInputs(GoalPlan plan,Action back)
         {
             GoalPage("目标与提示词",back);
-            Caption("Title",plan.title,38,Paper,.71f,.878f);
+            GoalParagraph("Title",plan.title,38,.71f,.866f);
             Caption("Context label","实际条件",30,Amber,.653f,.708f);
-            Caption("Context",string.IsNullOrEmpty(plan.situation)?"尚未填写":plan.situation,32,Paper,.475f,.647f);
+            GoalParagraph("Context",string.IsNullOrEmpty(plan.situation)?"尚未填写":plan.situation,32,.475f,.647f);
             Caption("Instructions",plan.source+"  ·  "+((plan.source ?? "").StartsWith("本地")?"固定模板未使用提示词":"生成时的提示词"),29,Amber,.401f,.47f);
-            var text=GoalInput("Original prompt",plan.prompt,"",_=>{},1200,.185f,.397f);
-            text.readOnly=true;
+            GoalParagraph("Original prompt",plan.prompt,32,.185f,.397f);
             GoalButton("New from brief","以这些条件另拟计划",()=>{
                 goalTitle=plan.title;goalSituation=plan.situation;goalPrompt=plan.prompt;ComposeGoal();
             },.055f,.149f,primary:true);
@@ -68,12 +67,12 @@ namespace Horizon
             GoalPage("第 "+(index+1)+" / "+plan.steps.Count+" 步",back);
             Caption("Stage",design.stage+"   ·   "+design.when,30,Amber,.807f,.875f);
             Caption("Title",design.title,49,Paper,.696f,.806f);
-            Caption("Task",design.action,36,Paper,.462f,.69f);
+            GoalParagraph("Task",design.action,36,.462f,.678f);
             View.Fill(root,"Rule",Rule,.065f,.452f,.935f,.453f);
             if(step.Done)
             {
                 Caption("Date","实践记录   ·   "+step.finished,29,Palette.Mint,.395f,.445f);
-                Caption("Evidence",step.evidence,32,Paper,.169f,.389f);
+                GoalParagraph("Evidence",step.evidence,34,.169f,.381f);
                 bool finale=index==plan.steps.Count-1;
                 GoalButton("Replay action","即时开奖",()=>PlayGoalReveal(plan,index,GoalReveal.Immediate,true,Return),.056f,.14f,.063f,index==0&&!finale?.937f:.488f);
                 if(index>0 || finale) GoalButton("Replay return",finale?"最终回声":"回声开奖",()=>
@@ -81,9 +80,9 @@ namespace Horizon
                 return;
             }
             Caption("Proof title","怎样确认做到了",30,Palette.Mint,.395f,.445f);
-            Caption("Proof",design.proof,34,Paper,.273f,.39f);
+            GoalParagraph("Proof",design.proof,34,.273f,.381f);
             var film=Films.Find(design.kind);
-            GoalButton("Preview film","预演   ·   "+film.name,()=>PlayGoalFilm(film,Return),.177f,.247f,.064f,.64f,false,31);
+            GoalButton("Preview film","预演   ·   "+film.name,()=>PlayGoalFilm(film,design.title,Return),.177f,.247f,.064f,.64f,false,31);
             GoalButton("Edit step","修改步骤",()=>EditGoalStep(plan,index,design.Copy(),Return),.177f,.247f,.658f,.936f,false,31);
             if(!current)
             {
@@ -95,7 +94,7 @@ namespace Horizon
                 if(!Goals.Start(step))return;
                 Save();
                 void Record() => EvidencePage(plan,step,Return);
-                if(resume) Record(); else PlayGoalFilm(film,Record);
+                if(resume) Record(); else PlayGoalFilm(film,design.title,Record);
             },.044f,.139f,primary:true,size:39);
         }
 
@@ -103,9 +102,9 @@ namespace Horizon
         {
             GoalPage("实践记录",back);
             Caption("Action",step.task.title,45,Paper,.763f,.872f);
-            Caption("Task",step.task.action,34,Paper,.563f,.75f);
+            GoalParagraph("Task",step.task.action,34,.563f,.75f);
             Caption("Check","完成标准",29,Amber,.508f,.562f);
-            Caption("Proof",step.task.proof,32,Paper,.376f,.503f);
+            GoalParagraph("Proof",step.task.proof,32,.376f,.503f);
             string pendingEvidence=step.note ?? "";
             GoalInput("Evidence",pendingEvidence,"实际做了什么？写下结果或遇到的问题，不填敏感信息。",v=>{step.note=v; pendingEvidence=v;},240,.202f,.365f);
             var hint=Caption("Evidence note","这份记录保存在本机。提交后将揭晓本次实践。",27,Mist,.134f,.199f);

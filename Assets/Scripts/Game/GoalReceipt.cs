@@ -9,6 +9,7 @@ namespace Horizon.Game
         public readonly GoalReveal Phase;
         public readonly string Title, Trace, Kind;
         public readonly string[] Labels;
+        public readonly string[] Relics;
         public readonly int[] Amounts;
         public readonly int Index;
         public bool Echo => Phase != GoalReveal.Immediate;
@@ -28,6 +29,10 @@ namespace Horizon.Game
             Kind = step.task.kind;
             Title = step.task.title;
             Trace = step.evidence;
+            // Anchor the three finale gates to the beginning, middle and end of
+            // the player's own route. The counters remain independent of art.
+            Relics = phase == GoalReveal.Finale ?
+                new[] { plan.steps[0].task.kind, plan.steps[index / 2].task.kind, Kind } : new[] { Kind };
             if (phase == GoalReveal.Finale)
             {
                 Title = plan.title;

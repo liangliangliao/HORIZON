@@ -70,7 +70,7 @@ namespace Horizon.UI
             return holder;
         }
 
-        public void BeginGoalDraw(GoalReceipt draw,GoalFilm film)
+        public void BeginGoalDraw(GoalReceipt draw,GoalFilms films)
         {
             BeginGoalStage();
             caseGainCount=draw.Items;
@@ -103,7 +103,7 @@ namespace Horizon.UI
                 {
                     float lane=caseGainCount==1?0:Mathf.Lerp(-1,1,i/(caseGainCount-1f))*PracticeGainSpan(caseGainCount);
                     prizeLandings[i]=P(lane,.39f,-.18f);
-                    prizePieces[i]=BuildRelic(goalSet,film);
+                    prizePieces[i]=BuildRelic(goalSet,films.Find(draw.Relics[i]));
                     prizeSockets[i]=Disc(goalSet,P(lane,.059f,-.18f),.36f,.11f,teal);
                     prizeBeams[i]=Orbit(goalSet,P(lane,.42f,-.14f),.77f,warmLight);
                 }
@@ -123,7 +123,7 @@ namespace Horizon.UI
                     var socket=Disc(echoTrace,Vector3.zero,caseGainCount>1?.236f:.41f,.107f,goalStone);
                     echoSockets[i]=socket;
                     echoSocketInsets[i]=Orbit(socket,P(0,.53f),.96f,teal,true).GetComponent<Renderer>();
-                    echoActiveObjects.Add(BuildRelic(echoResult,film));
+                    echoActiveObjects.Add(BuildRelic(echoResult,films.Find(draw.Relics[i])));
                     echoObjectHeights.Add(.52f);
                     echoObjectScales.Add(1.34f);
                     echoObjectCenters.Add(Vector3.zero);

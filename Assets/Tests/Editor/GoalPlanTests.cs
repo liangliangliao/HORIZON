@@ -85,6 +85,9 @@ namespace Horizon.Tests
                 {
                     var echo=new GoalReceipt(plan,i,g.pending);
                     Assert.AreEqual(plan.Complete?GoalReveal.Finale:GoalReveal.Echo,g.pending);
+                    Assert.AreEqual(echo.Items,echo.Relics.Length);
+                    if(plan.Complete) CollectionAssert.AreEqual(new[]{"project","practice","commit"},echo.Relics);
+                    else Assert.AreEqual(plan.steps[i-1].task.kind,echo.Relics.Single());
                     if (!plan.Complete) Assert.AreEqual(plan.steps[i-1].evidence,echo.Trace);
                     else CollectionAssert.AreEqual(new[]{7,7,7},echo.Amounts);
                     for(int j=0;j<echo.Items;j++)

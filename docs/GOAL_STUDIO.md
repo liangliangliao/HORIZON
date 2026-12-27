@@ -52,7 +52,7 @@
 | UI/HorizonWorld3D.ScenicEnergy、PrizeFlightGraphic.DrawScore、CinematicRevealGraphic | 保留场景反光、波前、飞星、描边与分项脉冲。文字层使用本分支 uGUI 字体 |
 | HorizonRevealField、HorizonCaseEnergy、RevealStrike、RevealChime | 保留揭晓着色器与两段原有非音乐音效，去掉揭晓前的负时间着色分支 |
 
-新场景、取景、计数来源和对应目标的纪念章由 HorizonWorld3D.GoalStage、HorizonWorld3D.GoalPrizes 和 HorizonApp.GoalPlayback 负责。所有计数从已记录的步骤计算，重看不会改变结果。
+新场景、取景、计数来源和对应目标的纪念章由 HorizonWorld3D.GoalStage、HorizonWorld3D.GoalPrizes 和 HorizonApp.GoalPlayback 负责。最终回声的三道闸门分别带回计划开端、中段和收尾的行动纪念章。所有计数从已记录的步骤计算，重看不会改变结果。
 
 ## 替换资产
 
@@ -60,4 +60,4 @@
 2. 例如替换 project 的动作，在 Assets/Resources/GoalArt 放入 project.prefab 和 project-motion.anim。使用同一层级和动画绑定路径，根节点局部坐标原点在台面中央，Y 向上，朝向负 Z。建议主表演宽 3.4 个单位、高 2.2 个单位以内。动画直接按归一化时间采样，无需动画事件或修改玩法。缺少其中任一项时回退到程序化舞台。
 3. 可单独替换 project-relic.prefab。物件居中，直径约一个单位，正面朝负 Z，内部材质保持自足。即时和回声共用同一纪念物。保留闸门、弹起逻辑和计数器，避免把结算写进动画。
 4. 重新构建 APK 生效。资源是随包分发的，不会从网络加载用户提供的模型或执行远端代码。
-5. Unity 的 GoalStudioTests 会采集 14 种动作与三类结算，产物在 HORIZON-v042-Expedition-Previews 的 8g 图片和 GoalFilms.mp4。录像直接采样游戏渲染帧，演示文件无声。
+5. Unity 的 GoalStudioTests 会采集两份计划、目标切换、14 种动作与三类结算，产物在 HORIZON-v042-Expedition-Previews 的 8g 图片和 GoalFilms.mp4。录像示范筹划、练习和协作，以及即时开奖、行动回声和最终回声。录像直接采样游戏渲染帧，演示文件无声。

@@ -16,11 +16,11 @@ namespace Horizon
             Caption("Film title",Brief(heading,46),44,Paper,.829f,.921f,.05f,.95f,TextAnchor.MiddleCenter);
         }
 
-        private void PlayGoalFilm(GoalFilm film,Action next)
+        private void PlayGoalFilm(GoalFilm film,string actionTitle,Action next)
         {
             Clear(true);
             world.BeginGoalFilm(film);
-            StageTitle("投 身 此 刻",film.name,.31f);
+            StageTitle("投身此刻   /   "+film.name,actionTitle,.31f);
             var line=Caption("Shot","",39,Paper,.212f,.30f,.06f,.94f,TextAnchor.MiddleCenter);
             Caption("Idea",film.idea,30,Mist,.123f,.211f,.068f,.932f,TextAnchor.MiddleCenter);
             var track=View.Fill(root,"Shot progress",Amber,.067f,.306f,.068f,.31f);
@@ -55,12 +55,12 @@ namespace Horizon
             bool final=phase==GoalReveal.Finale;
             bool still=archive.preferences.reducedMotion;
             string header=final?"最 终 回 声":draw.Echo?"行 动 回 声":"即 时 开 奖";
-            world.BeginGoalDraw(draw,film);
+            world.BeginGoalDraw(draw,Films);
             var energy=CinematicRevealGraphic.Attach(root,0);
             var score=PrizeFlightGraphic.Attach(root,1);
             StageTitle((replay?"重 温   /   ":"")+header,draw.Title,.241f);
             string line=final?film.finale:draw.Echo?film.echo:film.reveal;
-            Caption("Release line",line,34,Paper,.145f,.23f,.07f,.93f,TextAnchor.MiddleCenter);
+            Caption("Release line",line,34,Paper,.181f,.237f,.07f,.93f,TextAnchor.MiddleCenter);
             float center=draw.Echo?(draw.Items>2?.3275f:.358f):.406f;
             var amount=Caption("Receipt","",39,Amber,center-.053f,center+.053f,.112f,.888f,TextAnchor.MiddleCenter);
             Text controlText=null;
@@ -89,7 +89,7 @@ namespace Horizon
                 controlText.text=replay?"返回":!draw.Echo && (plan.Count>1 || plan.Complete)?
                     (plan.Complete?"开启最终回声":"查看上一步的回声"):"收下这段记录";
                 Caption("Recorded evidence",(final?"最后一步":draw.Echo?"上一步":"这一步")+"  ·  "+Brief(draw.Trace,32),
-                    28,Mist,.247f,.286f,.074f,.926f,TextAnchor.MiddleCenter);
+                    28,Mist,.124f,.181f,.074f,.926f,TextAnchor.MiddleCenter);
             }
             void Continue()
             {

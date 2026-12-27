@@ -34,6 +34,26 @@ namespace Horizon
             return text;
         }
 
+        // Best-fit can shrink a full Chinese paragraph to a single line. Keep
+        // instructions legible even for the longest editable plan and record.
+        private void GoalParagraph(string id,string value,int size,float bottom,float top)
+        {
+            var viewport=View.Rect(root,id+" viewport",.068f,bottom,.932f,top);
+            viewport.gameObject.AddComponent<Image>().color=Color.clear;
+            viewport.gameObject.AddComponent<RectMask2D>();
+            var scroll=viewport.gameObject.AddComponent<ScrollRect>();
+            scroll.viewport=viewport;
+            scroll.horizontal=false;
+            scroll.movementType=ScrollRect.MovementType.Clamped;
+            var body=View.Label(viewport,id,value,size,Paper,TextAnchor.UpperLeft,0,1,1,1);
+            body.resizeTextForBestFit=false;
+            body.supportRichText=false;
+            body.lineSpacing=1.12f;
+            body.rectTransform.pivot=new Vector2(.5f,1);
+            body.gameObject.AddComponent<ContentSizeFitter>().verticalFit=ContentSizeFitter.FitMode.PreferredSize;
+            scroll.content=body.rectTransform;
+        }
+
         private Button GoalButton(string id,string title,Action command,float y0,float y1,
             float x0=.062f,float x1=.938f,bool primary=false,int size=34)
         {
@@ -99,7 +119,9 @@ namespace Horizon
             world.ShowBoard();
             DrawValley(root);
             var plan=Goals.Selected;
-            journey.Place(plan==null?FutureAim.Unset:FutureAim.Create);
+            string act=plan?.Next?.task.kind;
+            journey.Place(plan==null?FutureAim.Unset:act=="recover"?FutureAim.Breathe:
+                act=="consult" || act=="cooperate" || act=="care"?FutureAim.Connect:FutureAim.Create);
             void Stories()
             {
                 if(archive.active!=null) ContinueRun();
@@ -117,7 +139,7 @@ namespace Horizon
             if(plan==null)
             {
                 Caption("Plan title","从一个目标出发",48,Paper,.408f,.478f);
-                Caption("Plan invitation","写下想做的事，让 AI 拟一份计划。每一步由你改写，做过的事会留下回声。",33,Mist,.308f,.405f);
+                Caption("Plan invitation","写下想做的事，让 AI 拟一份计划。\n每一步都能改写，做过的事会留下回声。",33,Mist,.308f,.405f);
                 GoalButton("New goal","定义我的目标",()=>NewGoal("",""),.201f,.285f,primary:true,size:40);
                 Caption("Try","从示例开始",28,Amber,.148f,.193f);
                 GoalButton("Accounting example","会计自考",()=>NewGoal(AccountingGoal,"每周 6 小时，先核实本地政策"),.076f,.146f,.062f,.487f);
