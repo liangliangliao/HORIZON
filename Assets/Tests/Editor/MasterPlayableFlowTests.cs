@@ -32,23 +32,32 @@ namespace Horizon.Tests
             Button(app, "Action " + id).onClick.Invoke();
         }
 
-        private static void Touch(HorizonApp app, string name)
+        private static IEnumerator Touch(HorizonApp app, string name, Button replay = null)
         {
-            Canvas.ForceUpdateCanvases();
             var button = Button(app, name);
+            // A tap can replace the whole board. GraphicRaycaster ignores new
+            // graphics until the canvas has rendered them (depth is then >= 0).
+            float until = Time.realtimeSinceStartup + 3f;
+            while (button.targetGraphic.depth < 0 && Time.realtimeSinceStartup < until)
+                yield return null;
+            Assert.GreaterOrEqual(button.targetGraphic.depth, 0, name + " was never rendered");
+            Canvas.ForceUpdateCanvases();
             RectTransform rect = (RectTransform)button.transform;
             Vector2 press = RectTransformUtility.WorldToScreenPoint(null, rect.TransformPoint(rect.rect.center));
             var pointer = new PointerEventData(EventSystem.current) { pointerId = 0, position = press,
-                pressPosition = press, button = PointerEventData.InputButton.Left };
+                pressPosition = press, button = PointerEventData.InputButton.Left, eligibleForClick = true };
             var hits = new List<RaycastResult>();
             EventSystem.current.RaycastAll(pointer, hits);
-            Assert.IsNotEmpty(hits, name);
+            Assert.IsNotEmpty(hits, $"{name} at {press} on {Screen.width}x{Screen.height}");
             var hit = hits[0].gameObject;
             Assert.AreEqual(button.gameObject, ExecuteEvents.GetEventHandler<IPointerClickHandler>(hit), name);
             Assert.IsNull(ExecuteEvents.GetEventHandler<IDragHandler>(hit));
             ExecuteEvents.ExecuteHierarchy(hit, pointer, ExecuteEvents.pointerDownHandler);
             ExecuteEvents.ExecuteHierarchy(hit, pointer, ExecuteEvents.pointerUpHandler);
+            Assert.IsTrue(pointer.eligibleForClick, name);
             ExecuteEvents.ExecuteHierarchy(hit, pointer, ExecuteEvents.pointerClickHandler);
+            // Simulate a queued second callback before Unity destroys the old sheet.
+            if (replay != null) replay.onClick.Invoke();
         }
 
         private static void ReturnToTestHome() { Call(Object.FindObjectOfType<HorizonApp>(), "ShowHome"); }
@@ -93,12 +102,11 @@ namespace Horizon.Tests
             press.OnPointerUp(pointer);
             Assert.IsFalse(pointer.eligibleForClick);
             Assert.AreEqual(FutureAim.Unset, life.Aim);
-            Touch(app, "Aim Breathe");
-            yield return null;
-            Touch(app, "Revise aim"); Touch(app, "Aim Create");
+            yield return Touch(app, "Aim Breathe");
+            yield return Touch(app, "Revise aim");
+            yield return Touch(app, "Aim Create");
             Assert.AreEqual(FutureAim.Create, archive.active.aim);
-            yield return null;
-            Touch(app, "Action practice");
+            yield return Touch(app, "Action practice");
             var stale = Button(app, "Act now");
             press = stale.GetComponent<JourneyPress>();
             pointer = new PointerEventData(EventSystem.current) { eligibleForClick = true };
@@ -110,25 +118,23 @@ namespace Horizon.Tests
             press.OnPointerExit(pointer);
             press.OnPointerUp(pointer);
             Assert.IsFalse(pointer.eligibleForClick);
-            Touch(app, "Cancel");
-            stale.onClick.Invoke();
+            yield return Touch(app, "Cancel", stale);
             Assert.AreEqual(0, life.Actions.Count);
             Assert.AreEqual(6, life.Energy);
-            Touch(app, "Action practice");
+            yield return Touch(app, "Action practice");
             var confirm = Button(app, "Act now");
-            Touch(app, "Act now");
-            confirm.onClick.Invoke();
+            yield return Touch(app, "Act now", confirm);
             Assert.AreEqual(1, life.Actions.Count);
             Assert.AreEqual(FutureAim.Create, life.Actions.Single().aim);
             Assert.AreEqual("practice", life.Actions.Single().cardId);
             Assert.AreEqual(1, archive.wallet.stardust);
             Assert.AreEqual(1, archive.active.actions.Count);
             Assert.AreEqual(FeedbackKind.Choice, archive.pendingFeedback.kind);
-            Touch(app, "Skip steps");
+            yield return Touch(app, "Skip steps");
             yield return FinishDailyFeedback(app, 1);
             Assert.AreEqual(1, life.Actions.Count);
-            Touch(app, "Action swapdraft");
-            Touch(app, "Act now");
+            yield return Touch(app, "Action swapdraft");
+            yield return Touch(app, "Act now");
             Assert.AreEqual(2, life.Actions.Count);
             Assert.AreEqual("swapdraft", life.Actions[1].cardId);
             yield return new ExitPlayMode();
