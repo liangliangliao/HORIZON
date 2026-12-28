@@ -69,7 +69,7 @@ namespace Horizon.Tests
             {
                 if (!Get<bool>(app, "busy") && Get<ArchiveData>(app, "archive").pendingFeedback == null && Get<GameSession>(app, "session").Day > fromDay) yield break;
                 var next = Get<RectTransform>(app, "root").GetComponentsInChildren<Button>().FirstOrDefault(b =>
-                    b.interactable && (b.name == "Continue result" || b.name == "Continue master event" || b.name == "Next station beat"));
+                    b.interactable && (b.name == "Skip life draw" || b.name == "Continue result" || b.name == "Continue master event" || b.name == "Next station beat"));
                 if (next != null) next.onClick.Invoke();
                 yield return new WaitForSecondsRealtime(0.15f);
             }
@@ -378,7 +378,7 @@ namespace Horizon.Tests
                     if (!sawBundle && archive.pendingFeedback?.kind == FeedbackKind.Echoes && archive.pendingFeedback.beats.Count > 1 && !Get<bool>(app, "busy"))
                     { sawBundle = true; yield return Capture(app, "60-grouped-time-echo"); }
                     var next = Get<RectTransform>(app, "root").GetComponentsInChildren<Button>().FirstOrDefault(b => b.interactable &&
-                        (b.name == "Continue result" || b.name == "Continue master event" || b.name == "Next station beat"));
+                        (b.name == "Skip life draw" || b.name == "Continue result" || b.name == "Continue master event" || b.name == "Next station beat"));
                     if (next != null) { next.onClick.Invoke(); receipts++; }
                     yield return new WaitForSecondsRealtime(0.15f);
                 }
@@ -493,7 +493,7 @@ namespace Horizon.Tests
                     {
                         if (!Get<bool>(app, "busy") && Get<RectTransform>(app, "root").GetComponentsInChildren<Button>().Any(b => b.name == "Try another timeline")) break;
                         var next = Get<RectTransform>(app, "root").GetComponentsInChildren<Button>().FirstOrDefault(b => b.interactable &&
-                            (b.name == "Continue result" || b.name == "Continue master event" || b.name == "Next station beat"));
+                            (b.name == "Skip life draw" || b.name == "Continue result" || b.name == "Continue master event" || b.name == "Next station beat"));
                         if (next != null) next.onClick.Invoke(); yield return new WaitForSecondsRealtime(0.15f);
                     }
                     Assert.Less(Time.realtimeSinceStartup, until);

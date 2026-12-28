@@ -13,6 +13,8 @@ namespace Horizon.UI
         private float elapsed;
         private int lastTick = -1;
         private bool releasing, reduced;
+        private int completed, total;
+        private bool advancing;
         private JourneyPress owner;
         private VertexHelper mesh;
         private Vector2 offset;
@@ -24,12 +26,22 @@ namespace Horizon.UI
 
         public void Place(FutureAim direction)
         {
+            total = 0;
+            advancing = false;
             atlas = Resources.Load<Texture2D>("JourneyAtlas");
             raycastTarget = false;
             reduced = VisualPreferences.ReducedMotion;
             restingAim = direction;
             Play(JourneyBeat.Idle, direction);
             SetAllDirty();
+        }
+
+        public void PlacePlan(FutureAim direction, int done, int count, bool advance)
+        {
+            Place(direction);
+            completed = done;
+            total = count;
+            advancing = advance && done > 0 && !reduced;
         }
 
         public void Play(JourneyBeat pose, FutureAim direction, float start = 0)
@@ -71,6 +83,7 @@ namespace Horizon.UI
             if (reduced != VisualPreferences.ReducedMotion)
             {
                 reduced = VisualPreferences.ReducedMotion;
+                advancing = false;
                 Play(JourneyBeat.Idle, restingAim);
             }
             if (reduced) return;
@@ -82,6 +95,11 @@ namespace Horizon.UI
             }
             else if (owner != null)
                 elapsed = Mathf.Min(elapsed + dt, beat == JourneyBeat.Cast ? JourneyScene.Lift : JourneyScene.Brace);
+            else if (advancing)
+            {
+                elapsed += dt;
+                if (elapsed >= JourneyScene.StepDuration + JourneyScene.ArrivalDuration) advancing = false;
+            }
             else if (beat == JourneyBeat.Idle)
                 elapsed = (elapsed + dt) % JourneyScene.IdleDuration;
             else if (beat == JourneyBeat.Cast)
@@ -91,7 +109,7 @@ namespace Horizon.UI
             }
             else elapsed = Mathf.Min(JourneyScene.CrossDuration, elapsed + dt);
 
-            int tick = (int)(elapsed * (beat == JourneyBeat.Idle ? 10 : 60));
+            int tick = (int)(elapsed * (beat == JourneyBeat.Idle && !advancing ? 10 : 60));
             if (tick == lastTick) return;
             lastTick = tick;
             SetVerticesDirty();
@@ -105,7 +123,8 @@ namespace Horizon.UI
             scale = Mathf.Max(r.width, r.height) / 1000;
             offset = r.center + new Vector2(-500, 500) * scale;
             mesh = helper;
-            JourneyScene.Draw(this, aim, beat, elapsed);
+            if (total > 0) JourneyScene.DrawPlan(this, aim, completed, total, elapsed, advancing);
+            else JourneyScene.Draw(this, aim, beat, elapsed);
             mesh = null;
         }
 

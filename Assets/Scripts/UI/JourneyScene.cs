@@ -18,6 +18,7 @@ namespace Horizon.UI
         public const float Lift = 0.29f, CastDuration = 1.32f;
         public const float Brace = 0.24f, CrossDuration = 1.68f;
         public const float IdleDuration = 1.6f;
+        public const float StepDuration = .74f, ArrivalDuration = .44f;
         private const float Landing = 1.30f;
         private const int Silhouette = 59, Line = 60, Glow = 61, Star = 62, Disc = 63;
         private const uint White = 0xffffff, Sun = 0xffcd68;
@@ -223,6 +224,50 @@ namespace Horizon.UI
                 }
             }
 
+            // A goal has a single destination. A new record moves the planted
+            // boot one interval. Reopening the plan samples its exact endpoint.
+            public void Plan(float completed, int total, float t, float walk)
+            {
+                float stride = Ease(walk);
+                float run = Limit((completed - 1 + stride) / total);
+                for (int i = 0; i < 48; i++)
+                {
+                    float u = i / 48f, v = (i + 1) / 48f;
+                    if (u < run)
+                    {
+                        V a = Path(u), b = Path(Math.Min(v, run));
+                        Segment(a, b, 13 - u * 7, light, .42f);
+                        Segment(a, b, 3, White, .96f);
+                    }
+                    else if (i % 2 == 0) Segment(Path(u), Path(v), 2, White, .42f);
+                }
+                for (int i = 0; i < total; i++)
+                {
+                    float u = i / (float)total;
+                    if (u > run + .001f) continue;
+                    V stone = Path(u);
+                    Sprite(Glow, stone, 62 - u * 26, 21, light, .93f);
+                    Sprite(Disc, stone, 21 - u * 9, 5 - u * 2, White, .93f);
+                }
+                Destination(t, 1, 1 - Ease((run - .69f) / .31f));
+                V ground = Path(run);
+                float scale = 1 - .51f * run;
+                int frame = (int)(t * 10) % 16;
+                V feet = ground;
+                if (walk < 1)
+                {
+                    frame = 36 + (int)(walk * 20) % 20;
+                    float a = walk * 2 % 1;
+                    feet.Y -= 4 * a * (1 - a) * 8 * scale;
+                }
+                else Burst(ground - new V(0, 46 * scale), (walk - 1) * StepDuration / ArrivalDuration,
+                    run == 1 ? 123 : 63);
+                Sprite(Glow, ground, 162 * scale, 28 * scale, 0x080716, .89f);
+                Sprite(Disc, ground, 73 * scale, 8 * scale, 0x080716, .50f);
+                if (run >= 1) Sprite(Glow, ground - new V(0, 49), 183, 190, light, .64f);
+                Traveller(frame, feet, scale);
+            }
+
             public void Draw(JourneyBeat beat, float t, bool showTarget)
             {
                 bool casting = beat == JourneyBeat.Cast, walking = beat == JourneyBeat.Cross || beat == JourneyBeat.Turn;
@@ -273,6 +318,15 @@ namespace Horizon.UI
                 aim == FutureAim.Connect && action.GivesSupport ||
                 aim == FutureAim.Breathe && action.Id == "quietmorning";
             return continuation ? JourneyBeat.Cross : JourneyBeat.Turn;
+        }
+
+        public static void DrawPlan(IJourneySurface target, FutureAim aim, int completed, int total,
+            float seconds, bool advance)
+        {
+            if (total < 1 || completed < 0 || completed > total) throw new ArgumentOutOfRangeException();
+            float t = Math.Max(0, seconds);
+            new Paint(target, aim, false).Plan(completed, total, t,
+                advance && completed > 0 ? t / StepDuration : 2);
         }
 
         public static void Draw(IJourneySurface target, FutureAim aim, JourneyBeat beat, float seconds)

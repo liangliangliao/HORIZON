@@ -354,6 +354,7 @@ namespace Horizon
 
         private void ShowFeedback()
         {
+            if (PlayLifeDraws(ShowFeedback)) return;
             if (TryMasterSpectacle(RenderFeedbackReceipt)) return;
             RenderFeedbackReceipt();
         }
@@ -430,6 +431,7 @@ namespace Horizon
             archive.pendingFeedback = new FeedbackRecord
             {
                 kind = FeedbackKind.Deadline, runNumber = run.number, day = GameSession.RunLength(run),
+                showDraw = true, beats = archive.pendingFeedback.beats,
                 title = "你点亮了 " + run.boss.passed + " / 3 道门", stardust = stars
             };
         }
@@ -575,13 +577,13 @@ namespace Horizon
                 session.Money - before.money, session.Ability - before.ability);
             archive.pendingFeedback = new FeedbackRecord
             {
-                kind = FeedbackKind.Choice, runNumber = session.RunNumber, day = session.Day,
+                kind = FeedbackKind.Choice, runNumber = session.RunNumber, day = session.Day, showDraw = true,
                 title = "今天做了「" + card.Name + "」",
                 description = "今天实际变化\n" + PlayExperience.NowLabel(change) + "\n\n" +
                     PlayExperience.FutureLabel(card, session.Day, session.Deadline), stardust = stars,
                 preparedGates = PreparedGateChanges(before),
                 beats = new List<FeedbackBeat> { new FeedbackBeat {
-                    title = card.Name, source = card.Name, sourceDay = session.Day,
+                    title = card.Name, source = card.Name, cardId = card.Id, sourceDay = session.Day,
                     destinationDay = action.echoDay, intent = card.Kind, delta = change, support = card.GivesSupport,
                     meaning = PlayExperience.FutureLabel(card, session.Day, session.Deadline), stardust = stars } }
             };
@@ -628,7 +630,9 @@ namespace Horizon
             }
             if (session.CompletedRun != null)
             {
-                yield return BossSequence(session.CompletedRun);
+                var completed = session.CompletedRun;
+                if (PlayLifeDraws(() => StartCoroutine(BossSequence(completed)))) yield break;
+                yield return BossSequence(completed);
                 yield break;
             }
             ShowFeedback();
@@ -656,7 +660,7 @@ namespace Horizon
                     int amount = echo.depth >= 2 ? CausalGraph.Ancestors(session.CausalNodes, echo.nodeId).Count : 3;
                     int collected = archive.wallet.Claim("run:" + session.RunNumber + ":echo:" + echo.nodeId, amount);
                     stars += collected;
-                    beats.Add(new FeedbackBeat { title = echo.echoName, source = echo.cardName,
+                    beats.Add(new FeedbackBeat { title = echo.echoName, source = echo.cardName, cardId = echo.cardId,
                         sourceDay = echo.sourceDay, destinationDay = session.Day, intent = echo.kind,
                         delta = echo.actualDelta ?? echo.delta, support = CardCatalog.FindById(echo.cardId)?.GivesSupport ?? false,
                         meaning = "D" + echo.sourceDay + " 的「" + echo.cardName + "」，在今天留下了这些变化。" +
@@ -668,7 +672,7 @@ namespace Horizon
                 }
                 archive.pendingFeedback = new FeedbackRecord
                 {
-                    kind = FeedbackKind.Echoes, runNumber = session.RunNumber, day = session.Day,
+                    kind = FeedbackKind.Echoes, runNumber = session.RunNumber, day = session.Day, showDraw = true,
                     title = transition.Echos.Count > 1 ? "过去的选择，一起回来了" : "你的选择回来了",
                     description = description, stardust = stars, beats = beats
                 };
@@ -678,7 +682,7 @@ namespace Horizon
             if (strongest != null)
             {
                 if (session.EchoChainSize(strongest) >= 3) yield return CascadeSequence(strongest);
-                else yield return EchoSequence(strongest);
+                archive.seenFirstEcho = true;
             }
             if (archive.pendingFeedback != null) ShowFeedback();
             else if (session.HasPredictionReview) ShowPredictionReview();
@@ -711,67 +715,6 @@ namespace Horizon
             archive.active = session.Snapshot();
             Save();
             StartCoroutine(AdvanceDay());
-        }
-
-        private IEnumerator EchoSequence(PendingEcho echo)
-        {
-            Clear();
-            busy = true;
-            world.ShowBoard();
-            world.SetTimeline(session.Actions, session.Deadline);
-            world.BeginEcho(echo);
-            float total = archive.seenFirstEcho ? 1.4f : 2.9f;
-            bool difficult = PlayExperience.IsDifficult(echo.actualDelta ?? echo.delta);
-            Color echoColor = difficult ? Palette.Coral : echo.kind == CardKind.Growth ? Palette.Gold : Palette.Mint;
-            View.Fill(root, "Echo shade", new Color(0.014f, 0.045f, 0.068f, 0.35f), 0, 0, 1, 1);
-            View.Fill(root, "Left aberration", new Color(0.95f, 0.36f, 0.38f, 0.13f),
-                0, 0.16f, 0.012f, 0.84f);
-            View.Fill(root, "Right aberration", new Color(0.24f, 0.89f, 0.93f, 0.17f),
-                0.988f, 0.16f, 1, 0.84f);
-            View.Label(root, "Echo title", "T I M E   E C H O", 50, echoColor,
-                TextAnchor.MiddleCenter, 0.06f, 0.71f, 0.94f, 0.78f);
-            View.Label(root, "Echo subtitle", "有些选择，现在才抵达。", 29, Palette.Muted,
-                TextAnchor.MiddleCenter, 0.1f, 0.65f, 0.9f, 0.7f);
-            View.Fill(root, "Causal line", new Color(0.58f, 0.93f, 0.81f, 0.44f),
-                0.12f, 0.541f, 0.88f, 0.543f);
-            for (int day = echo.sourceDay; day <= echo.dueDay; day++)
-            {
-                float x = EchoX(day, echo.sourceDay, echo.dueDay);
-                View.Panel(root, "Echo track", new Color(0.49f, 0.81f, 0.76f, 0.48f),
-                    x - 0.008f, 0.537f, x + 0.008f, 0.547f, 10);
-            }
-            RectTransform tracer = View.Panel(root, "Rewinding light", Palette.Mint,
-                0.857f, 0.529f, 0.903f, 0.555f, 24).rectTransform;
-            Text dayLabel = View.Label(root, "Rewinding day", "DAY " + echo.dueDay, 34, Palette.Text,
-                TextAnchor.MiddleCenter, 0.16f, 0.57f, 0.84f, 0.635f);
-            yield return new WaitForSeconds(total * 0.12f);
-            for (int day = echo.dueDay; day >= echo.sourceDay; day--)
-            {
-                float x = EchoX(day, echo.sourceDay, echo.dueDay);
-                tracer.anchorMin = new Vector2(x - 0.023f, 0.529f);
-                tracer.anchorMax = new Vector2(x + 0.023f, 0.555f);
-                dayLabel.text = "DAY " + day;
-                yield return new WaitForSeconds(total * 0.29f /
-                    (echo.dueDay - echo.sourceDay + 1));
-            }
-            View.Panel(root, "Origin halo", new Color(0.57f, 0.96f, 0.78f, 0.18f),
-                0.07f, 0.507f, 0.17f, 0.569f, 35);
-            View.Label(root, "Past action", "「" + echo.cardName + "」", 43, Palette.Text,
-                TextAnchor.MiddleCenter, 0.08f, 0.38f, 0.92f, 0.49f);
-            View.Label(root, "How long ago", (echo.dueDay - echo.sourceDay) + "天前，种下的因。", 27,
-                Palette.Muted, TextAnchor.MiddleCenter, 0.1f, 0.33f, 0.9f, 0.395f);
-            yield return new WaitForSeconds(total * 0.25f);
-            View.Fill(root, "Consequence flash", new Color(0.39f, 0.99f, 0.83f, 0.11f), 0, 0, 1, 1).gameObject.AddComponent<ImpactFlash>();
-            View.Label(root, "Consequence", echo.echoName + "   " + PlayExperience.NowLabel(echo.actualDelta ?? echo.delta), 42,
-                echoColor,
-                TextAnchor.MiddleCenter, 0.06f, 0.18f, 0.94f, 0.31f);
-            world.ArriveEcho(echo);
-            Haptic();
-            world.ReactToEcho(echo);
-            if (!difficult) { EchoCrown(new Vector2(0.5f, 0.542f), echoColor, 2); StarBurst(3, new Vector2(0.5f, 0.48f)); }
-            yield return new WaitForSeconds(total * 0.34f);
-            archive.seenFirstEcho = true;
-            Save();
         }
 
         private IEnumerator CascadeSequence(PendingEcho echo)
@@ -848,11 +791,6 @@ namespace Horizon
             else { world.Reward(chainSize, true); EchoCrown(new Vector2(0.5f, 0.522f), Palette.Gold, network ? 5 : 3);
                 StarBurst(path.Count, new Vector2(0.5f, 0.48f)); }
             yield return new WaitForSeconds(network ? 0.95f : 0.66f);
-        }
-
-        private static float EchoX(int day, int source, int due)
-        {
-            return Mathf.Lerp(0.12f, 0.88f, (day - source) / (float)Mathf.Max(1, due - source));
         }
 
         private void ShowFocus()
@@ -970,6 +908,7 @@ namespace Horizon
 
         private void ShowDeadlineResult(RunRecord run)
         {
+            if (PlayLifeDraws(() => ShowDeadlineResult(run))) return;
             if (archive.pendingFeedback != null && !archive.ghostOpen && TryMasterSpectacle(() => ShowDeadlineResult(run))) return;
             bool animateReward = archive.pendingFeedback != null && !archive.pendingFeedback.presented;
             if (archive.pendingFeedback != null) { archive.pendingFeedback.presented = true; Save(); }

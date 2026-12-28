@@ -414,6 +414,7 @@ namespace Horizon.Tests
                 Assert.AreEqual(FeedbackKind.Choice, archive.pendingFeedback.kind);
                 ButtonNamed(app, "Continue result").onClick.Invoke();
                 yield return new WaitForSecondsRealtime(day == 3 ? 5 : 0.4f);
+                yield return WaitForInput(app);
             }
             Assert.AreEqual(4, session.Day);
             Assert.AreEqual(FeedbackKind.Echoes, archive.pendingFeedback.kind);
@@ -458,6 +459,7 @@ namespace Horizon.Tests
             yield return Capture(app, "04-future-station");
             ButtonNamed(app, "Next station beat").onClick.Invoke();
             yield return new WaitForSecondsRealtime(5);
+            yield return WaitForInput(app);
             while (archive.pendingFeedback != null)
             {
                 ButtonNamed(app, "Continue result").onClick.Invoke();
@@ -824,6 +826,8 @@ namespace Horizon.Tests
         {
             float began = Time.realtimeSinceStartup;
             while (Get<bool>(app, "busy")) {
+                var skip = Get<RectTransform>(app, "root").GetComponentsInChildren<Button>().FirstOrDefault(b => b.name == "Skip life draw");
+                if (skip != null) skip.onClick.Invoke();
                 Assert.Less(Time.realtimeSinceStartup - began, 8, "The result did not become readable and actionable.");
                 yield return null;
             }

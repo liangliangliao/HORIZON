@@ -61,6 +61,36 @@ namespace Horizon.Tests
             Assert.Greater(Vector2.Distance(elsewhere.feet, target.projection), 200);
         }
 
+        [TestCase(FutureAim.Create, 14)]
+        [TestCase(FutureAim.Connect, 24)]
+        [TestCase(FutureAim.Breathe, 7)]
+        [TestCase(FutureAim.Create, 1)]
+        public void OnlyCompletedStepsMoveTheTravellerAndTheLastStepMeetsTheProjection(FutureAim aim,int total)
+        {
+            Frame Goal(int done,float t,bool moving)
+            {
+                var frame=new Frame();
+                JourneyScene.DrawPlan(frame,aim,done,total,t,moving);
+                Assert.That(frame.body,Is.InRange(0,55));
+                return frame;
+            }
+            var start=Sample(aim,JourneyBeat.Idle,0);
+            var previous=Goal(0,0,false);
+            Assert.AreEqual(start.feet,previous.feet);
+            for(int i=1;i<=total;i++)
+            {
+                Assert.Less(Vector2.Distance(previous.feet,Goal(i,0,true).feet),.01);
+                var halfway=Goal(i,.34f,true);
+                Assert.That(halfway.body,Is.InRange(36,55));
+                var saved=Goal(i,0,false);
+                Assert.Less(Vector2.Distance(saved.feet,start.projection),Vector2.Distance(previous.feet,start.projection));
+                Assert.Less(Vector2.Distance(saved.feet,Goal(i,JourneyScene.StepDuration,true).feet),.01);
+                previous=saved;
+            }
+            Assert.Less(Vector2.Distance(start.projection,previous.feet),1);
+            Assert.IsFalse(previous.hasProjection);
+        }
+
         [TestCase(FutureAim.Create, "mentor", JourneyBeat.Cross)]
         [TestCase(FutureAim.Connect, "mentor", JourneyBeat.Cross)]
         [TestCase(FutureAim.Breathe, "mentor", JourneyBeat.Turn)]

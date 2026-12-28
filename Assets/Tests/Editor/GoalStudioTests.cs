@@ -108,10 +108,40 @@ namespace Horizon.Tests
             yield return new ExitPlayMode();
         }
 
+        [UnityTest]
+        public IEnumerator LifeDrawResumesBeforeTheReceiptAndNeverCreditsTwice()
+        {
+            yield return new EnterPlayMode();
+            yield return null;
+            Setup();
+            var life=new GameSession(1,15,4);
+            Set("session",life);
+            archive.active=life.Snapshot();
+            Call("CommitAction",life.Hand[2].Id);
+            int stars=archive.wallet.stardust;
+            var save=Get<ArchiveStore>("saveStore");
+            var saved=save.Load();
+            Assert.AreEqual(0,saved.pendingFeedback.drawsSeen);
+            Set("archive",saved);archive=saved;
+            Call("ContinueRun");
+            Assert.NotNull(GameObject.Find("Case energy effects"));
+            Assert.IsTrue(Get<bool>("busy"));
+            Get<Action<float>>("goalTick")(PracticeRewardCinematic.Duration);
+            Assert.AreEqual(1,save.Load().pendingFeedback.drawsSeen);
+            yield return new WaitForSecondsRealtime(.4f);
+            Tap("Replay life draw");
+            Tap("Skip life draw");
+            Assert.AreEqual(stars,archive.wallet.stardust);
+            Assert.AreEqual(1,Get<GameSession>("session").Actions.Count);
+            Assert.IsNull(GameObject.Find("Cinematic reveal"));
+            Assert.NotNull(root.GetComponentsInChildren<Button>().FirstOrDefault(b=>b.name=="Continue result"));
+            yield return new ExitPlayMode();
+        }
+
         // Use the runtime stage, overlay and clocks. Frames are sampled by elapsed
         // time so software rendering speed on the CI machine cannot change the cut.
         // Only this test renders hundreds of frames on the Linux software GPU.
-        [UnityTest, NUnit.Framework.Timeout(1200000)]
+        [UnityTest, NUnit.Framework.Timeout(1800000)]
         public IEnumerator CaptureGoalStageAndBothOriginalRenderers()
         {
             yield return new EnterPlayMode();
@@ -123,7 +153,7 @@ namespace Horizon.Tests
 
         private IEnumerator Capture()
         {
-            const int width=432, height=768, fps=18;
+            const int width=432, height=768, fps=15;
             var canvas=root.GetComponentInParent<Canvas>();
             var output=new RenderTexture(width,height,24);output.Create();
             var pixels=new Texture2D(width,height,TextureFormat.RGB24,false);
@@ -215,6 +245,48 @@ namespace Horizon.Tests
                     yield return Movie(receipt.Duration,tick);
                     Assert.AreEqual(GoalReveal.None,archive.goals.pending);
                     yield return null;
+                }
+                foreach(var kind in new[]{FeedbackKind.Choice,FeedbackKind.Echoes})
+                {
+                    var record=new FeedbackRecord { showDraw=true,kind=kind,day=kind==FeedbackKind.Choice?1:4 };
+                    record.beats.Add(new FeedbackBeat { cardId="study",title="专心自习",sourceDay=1,source="专心自习",
+                        delta=new ResourceDelta(-1,0,2,0,0,1) });
+                    var draw=new RevealReceipt(record,0);
+                    Call("PlayDraw",draw,false,"","",(Action)(()=>{}));
+                    var tick=Get<Action<float>>("goalTick");Set("goalTick",null);
+                    tick(.37f);Still("life-"+kind+"-impact");
+                    tick(2.64f);Still("life-"+kind+"-slot");
+                    tick(draw.Duration-.4f-3.01f);Still("life-"+kind+"-receipt");
+                    Assert.NotNull(GameObject.Find(draw.Echo?"ArchiveReader":"Action surface"));
+                    if(draw.Echo) Assert.NotNull(GameObject.Find("ArchiveReader").GetComponentInChildren<MeshRenderer>());
+                    Call("PlayDraw",draw,false,"","",(Action)(()=>{}));
+                    tick=Get<Action<float>>("goalTick");Set("goalTick",null);
+                    yield return Movie(draw.Duration,tick);
+                }
+
+                Call("ShowGoals");Tap("All goals");Tap("Select goal 0");
+                plan=archive.goals.Selected;
+                Still("departure");
+                for(int i=1;i<=plan.steps.Count;i++)
+                {
+                    var step=plan.Next;
+                    archive.goals.Start(step);
+                    Assert.True(archive.goals.Record(step,"已核对并记录本步的实际结果",new DateTime(2026,1,1).AddDays(i)));
+                    archive.goals.Acknowledge(plan,GoalReveal.Immediate);
+                    if(archive.goals.pending!=GoalReveal.None) archive.goals.Acknowledge(plan,archive.goals.pending);
+                    if(i!=1 && i!=7 && i!=plan.steps.Count) continue;
+                    Call("ShowGoals");Still(plan.Complete?"arrived":i==7?"half":"first");
+                    var walker=Get<JourneyGraphic>("journey");
+                    float time=0;
+                    void Advance(float dt)
+                    {
+                        time+=dt;
+                        Call("PlaceGoalTraveller",plan,true);
+                        typeof(JourneyGraphic).GetField("elapsed",Hidden).SetValue(walker,time);
+                        walker.SetVerticesDirty();
+                    }
+                    Advance(0);
+                    yield return Movie(1.4f,Advance);
                 }
                 string encoder=Path.GetFullPath("tools/media/ffmpeg");
                 if(File.Exists(encoder))

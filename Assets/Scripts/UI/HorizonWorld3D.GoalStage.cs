@@ -9,7 +9,8 @@ namespace Horizon.UI
         private Mesh goalRim, goalInlay, prism;
         private Material goalOrange, goalBlue, goalStone, goalInk;
         private AnimationClip goalClip;
-        private float boardLens;
+        private float boardLens, boardBloom;
+        private Color boardSky;
         private static float Smooth(float a, float b, float t) => Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,t));
         private static Vector3 P(float x,float y,float z=0) => new Vector3(x,y,z);
         private static Vector3 ForwardArc(Vector3 a,Vector3 b,float t,float lift) =>
@@ -43,16 +44,20 @@ namespace Horizon.UI
             Dispose(goalStage.gameObject);
             goalStage=goalSet=null;
             if (goalAudio != null) goalAudio.Stop();
+            WorldCamera.backgroundColor=boardSky;
+            if(bloom!=null) bloom.Echo=boardBloom;
             WorldCamera.fieldOfView=boardLens;
             ShowBoard();
             SnapCamera();
         }
 
-        private void BeginGoalStage()
+        private void BeginGoalStage(bool action=true)
         {
             EndGoalStage();
             ShowBoard();
             boardLens=WorldCamera.fieldOfView;
+            boardSky=WorldCamera.backgroundColor;
+            boardBloom=bloom!=null?bloom.Echo:0;
             WorldCamera.rect=new Rect(0,0,1,1);
             WorldCamera.fieldOfView=36;
             if(goalRim==null)
@@ -66,9 +71,10 @@ namespace Horizon.UI
                 goalStone=Lit(new Color(.15f,.17f,.29f));
                 goalInk=Lit(new Color(.019f,.027f,.081f));
             }
-            goalStage=Group("Theatre of action");
+            goalStage=Group(action?"Theatre of action":"Cinematic reveal");
             goalStage.localPosition=P(200,0,0);
             goalSet=Group("Set",goalStage);
+            if (!action) return;
             // Three depth planes keep physical parallax visible during the camera arc.
             for(int i=0;i<17;i++)
             {

@@ -36,6 +36,46 @@ namespace Horizon.Tests
         }
 
         [Test]
+        public void LifeFilmsUseOnlyCreditedResourcesInTheCurrentAxisOrder()
+        {
+            var record=new FeedbackRecord { kind=FeedbackKind.Echoes, day=4 };
+            record.beats.Add(new FeedbackBeat { cardId="study", sourceDay=1, source="自习",
+                delta=new ResourceDelta(-1,0,2,3,4,-2), stardust=1 });
+            Assert.AreEqual(0,record.DrawCount,"A legacy receipt does not enqueue a film.");
+            record.showDraw=true;
+            var draw=new RevealReceipt(record,0);
+            Assert.IsTrue(draw.Echo && draw.Life);
+            Assert.AreEqual("study",draw.Kind);
+            CollectionAssert.AreEqual(new[]{2,3,4},draw.Axes);
+            CollectionAssert.AreEqual(new[]{"专注","关系","金钱"},draw.Labels);
+            CollectionAssert.AreEqual(new[]{2,3,4},draw.Amounts);
+            Assert.That(draw.Cost,Does.Contain("精力 -1").And.Contain("能力 -2"));
+            Assert.That(draw.Readout(draw.Contact(0)),Does.Contain("专注 +2").And.Not.Contain("关系"));
+            Assert.That(draw.Readout(draw.Duration),Does.Contain("金钱 +4"));
+            Assert.AreEqual(0,record.drawsSeen);
+            record.beats[0].delta=new ResourceDelta(-2);
+            CollectionAssert.AreEqual(new[]{"星尘"},new RevealReceipt(record,0).Labels);
+            record.beats[0].stardust=0;
+            Assert.AreEqual("暂无新增",new RevealReceipt(record,0).Readout(draw.Duration));
+        }
+
+        [Test]
+        public void DeadlineReplaysTheLastActionBeforeTheRecordedFinale()
+        {
+            var record=new FeedbackRecord { showDraw=true,kind=FeedbackKind.Deadline,runNumber=2,day=12,stardust=14 };
+            var run=new RunRecord { number=2,boss=new BossResult { passed=1 } };
+            run.actions.Add(new ActionRecord());
+            record.beats.Add(new FeedbackBeat { cardId="jog",delta=new ResourceDelta(1) });
+            Assert.AreEqual(2,record.DrawCount);
+            Assert.AreEqual(GoalReveal.Immediate,new RevealReceipt(record,0,run).Phase);
+            var end=new RevealReceipt(record,1,run);
+            Assert.AreEqual(GoalReveal.Finale,end.Phase);
+            CollectionAssert.AreEqual(new[]{1,1,14},end.Amounts);
+            Assert.AreEqual(0,record.drawsSeen);
+            Assert.Throws<ArgumentException>(()=>new RevealReceipt(record,1,new RunRecord { number=1 }));
+        }
+
+        [Test]
         public void TwoPlansResumeIndependentlyAndCannotCommitAnotherGoalsEvidence()
         {
             var archive=new ArchiveData();

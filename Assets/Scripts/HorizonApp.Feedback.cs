@@ -41,6 +41,10 @@ namespace Horizon
                 Palette.Text, TextAnchor.MiddleLeft, 0.06f, 0.951f, 0.55f, 0.986f);
             Text wallet = View.Label(root, "Wallet", "星尘 " + archive.wallet.stardust, 28, Palette.Gold,
                 TextAnchor.MiddleRight, 0.6f, 0.951f, 0.94f, 0.986f);
+            if (beat != null && receipt.showDraw && !archive.preferences.reducedMotion)
+                GoalButton("Replay life draw","重看开奖",()=>{
+                    if(!busy) PlayDraw(new RevealReceipt(receipt,receipt.page),true,"","",RenderFeedbackReceipt);
+                },.932f,.994f,.39f,.61f,false,26);
             View.Panel(root, "Outcome ribbon", new Color(0.015f, 0.045f, 0.065f, 0.92f),
                 0.05f, 0.791f, 0.95f, 0.917f, 28);
             View.Label(root, "Outcome type", aim.Length > 0 && !chain ? (action ? "我的投射  ·  " : "那天的投射  ·  ") + aim :

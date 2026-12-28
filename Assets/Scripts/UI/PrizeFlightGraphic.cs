@@ -12,6 +12,7 @@ namespace Horizon.UI
         private PrizeFlight frame;
         private DrawTuning tuning;
         private Text title;
+        private PrizeLettering titleFace;
         private Vector2 anchor;
         private Color accent;
         private float seed, opacity, width, height;
@@ -30,9 +31,7 @@ namespace Horizon.UI
             var g=r.gameObject.AddComponent<PrizeFlightGraphic>();
             g.raycastTarget=false;
             g.title=View.Label(r,"Revealed gain count","",143,Sun,TextAnchor.MiddleCenter,.10f,.334f,.90f,.466f);
-            var shadow=g.title.gameObject.AddComponent<Shadow>();
-            shadow.effectDistance=new Vector2(1,-5);
-            shadow.effectColor=Night;
+            g.titleFace=PrizeLettering.Attach(g.title);
             g.title.gameObject.SetActive(false);
             r.gameObject.SetActive(false);
             return g;
@@ -62,6 +61,7 @@ namespace Horizon.UI
                 Color c=frame.Gains>0?Sun:Palette.Text;
                 c.a=frame.Title*opacity;
                 title.color=c;
+                titleFace.Sweep(frame.Age);
                 title.rectTransform.localScale=Vector3.one*TitleScale();
             }
             SetVerticesDirty();

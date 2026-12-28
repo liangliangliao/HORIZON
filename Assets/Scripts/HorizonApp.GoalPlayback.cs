@@ -44,61 +44,123 @@ namespace Horizon
         private void ResumeGoalReveal()
         {
             var plan=Goals.Selected;
-            PlayGoalReveal(plan,plan.Count-1,Goals.pending,false,ShowGoals);
+            PlayGoalReveal(plan,plan.Count-1,Goals.pending,false,()=>{
+                ShowGoals();
+                if (journey!=null && Goals.Selected==plan) PlaceGoalTraveller(plan,true);
+            });
         }
 
         private void PlayGoalReveal(GoalPlan plan,int index,GoalReveal phase,bool replay,Action after)
         {
-            Clear(true);
             var draw=new GoalReceipt(plan,index,phase);
             var film=Films.Find(draw.Kind);
             bool final=phase==GoalReveal.Finale;
-            bool still=archive.preferences.reducedMotion;
-            string header=final?"最 终 回 声":draw.Echo?"行 动 回 声":"即 时 开 奖";
-            world.BeginGoalDraw(draw,Films);
-            var energy=CinematicRevealGraphic.Attach(root,0);
-            var score=PrizeFlightGraphic.Attach(root,1);
-            StageTitle((replay?"重 温   /   ":"")+header,draw.Title,.241f);
             string line=final?film.finale:draw.Echo?film.echo:film.reveal;
-            Caption("Release line",line,34,Paper,.181f,.237f,.07f,.93f,TextAnchor.MiddleCenter);
-            float center=draw.Echo?(draw.Items>2?.3275f:.358f):.406f;
-            var amount=Caption("Receipt","",39,Amber,center-.053f,center+.053f,.112f,.888f,TextAnchor.MiddleCenter);
-            Text controlText=null;
-            float elapsed=0;
-            bool settled=false;
-            var control=GoalButton("Settle goal","跳过动画",Continue,.038f,.122f,primary:false,size:33);
-            controlText=control.GetComponentInChildren<Text>();
-            if(!replay && !still) Haptic();
-            void Sample(float delta)
-            {
-                elapsed=Mathf.Min(draw.Duration,elapsed+delta);
-                EnergyRelease flash=draw.Echo?EnergyRelease.SampleRecordedEcho(elapsed):EnergyRelease.SampleScenic(elapsed,1);
-                var origin=world.SampleGoalDraw(draw,elapsed,flash,still);
-                energy.Sample(elapsed,flash,draw.Seed,origin,draw.Echo,still);
-                score.Sample(new PrizeFlight(elapsed,draw.Echo,draw.Items,still),draw.Echo?Lilac:Peach,origin,draw.Seed);
-                string result="";
-                for(int i=0;i<draw.Items;i++)
-                {
-                    int value=draw.Visible(i,elapsed);
-                    if(value>0) result+=(i==0?"":i==2?"\n":"    ")+draw.Labels[i]+"  "+value;
-                }
-                amount.text=result;
-                if(elapsed<draw.Duration) return;
-                goalTick=null;
-                settled=true;
-                controlText.text=replay?"返回":!draw.Echo && (plan.Count>1 || plan.Complete)?
-                    (plan.Complete?"开启最终回声":"查看上一步的回声"):"收下这段记录";
-                Caption("Recorded evidence",(final?"最后一步":draw.Echo?"上一步":"这一步")+"  ·  "+Brief(draw.Trace,32),
-                    28,Mist,.124f,.181f,.074f,.926f,TextAnchor.MiddleCenter);
-            }
-            void Continue()
-            {
-                if(!settled) { still=true; Sample(draw.Duration); return; }
+            string button=replay?"返回":!draw.Echo && (plan.Count>1 || plan.Complete)?
+                (plan.Complete?"开启最终回声":"查看上一步的回声"):"收下这段记录";
+            PlayDraw(draw,replay,line,button,()=>{
                 if(replay) {after();return;}
                 if(!Goals.Acknowledge(plan,phase))return;
                 Save();
                 if(Goals.pending!=GoalReveal.None) ResumeGoalReveal();
                 else after();
+            });
+        }
+
+        // The simulation has already applied its real deltas and claimed its
+        // stars. Save only which film was seen, even with multiple due echoes.
+        private bool PlayLifeDraws(Action resume)
+        {
+            var record=archive.pendingFeedback;
+            if(record==null || !record.showDraw || record.presented || record.drawsSeen>=record.DrawCount) return false;
+            if(archive.preferences.reducedMotion)
+            {
+                record.drawsSeen=record.DrawCount;
+                Save();
+                return false;
+            }
+            int index=Mathf.Max(0,record.drawsSeen);
+            var run=record.kind==FeedbackKind.Deadline?archive.runs[archive.runs.Count-1]:null;
+            var draw=new RevealReceipt(record,index,run);
+            PlayDraw(draw,false,"","",()=>{
+                if(archive.pendingFeedback!=record || record.drawsSeen>index) return;
+                record.drawsSeen=index+1;
+                Save();
+                if(PlayLifeDraws(resume)) return;
+                Clear(true);
+                resume();
+            });
+            return true;
+        }
+
+        private void PlayDraw(RevealReceipt draw,bool replay,string line,string button,Action after)
+        {
+            Clear(true);
+            busy=draw.Life;
+            bool still=archive.preferences.reducedMotion;
+            bool final=draw.Phase==GoalReveal.Finale;
+            var theme=world.BeginRewardDraw(draw,Films);
+            var energy=CinematicRevealGraphic.Attach(root,0);
+            var score=PrizeFlightGraphic.Attach(root,1);
+            View.Rect(root,"Cinema edges",0,0,1,1).gameObject.AddComponent<CinematicCurtainGraphic>().raycastTarget=false;
+            string header=final?"最 终 回 声":draw.Echo?"时 间 回 声":"即 时 开 奖";
+            Caption("Film type",(replay?"重 温   /   ":"")+header,38,draw.Echo?Palette.Mint:Amber,
+                .887f,.959f,.06f,.94f,TextAnchor.MiddleCenter);
+            Caption("Film title",Brief(draw.Title,46),40,Paper,.786f,.892f,.05f,.95f,TextAnchor.MiddleCenter);
+            bool tall=draw.Echo && draw.Items>2;
+            float center=draw.Echo?(tall?.3275f:.358f):.406f;
+            float half=tall?.082f:draw.Echo?.058f:.065f;
+            int size=draw.Items<=1?115:draw.Items==2?84:draw.Items==3?66:53;
+            var amount=Caption("Receipt","",size,new Color(1,.74f,.14f),center-half,center+half,.123f,.877f,TextAnchor.MiddleCenter);
+            amount.lineSpacing=.87f;
+            var face=PrizeLettering.Attach(amount);
+            var stage=Caption("Release line","",34,Amber,.171f,.227f,.05f,.95f,TextAnchor.MiddleCenter);
+            var trace=Caption("Recorded evidence","",29,Paper,.108f,.172f,.055f,.945f,TextAnchor.MiddleCenter);
+            Text controlText=null;
+            float elapsed=0;
+            bool settled=false, closed=false;
+            var control=GoalButton(draw.Life?"Skip life draw":"Settle goal",
+                draw.Life?"查看回执":"跳过动画",Continue,.024f,.099f,.21f,.79f,false,32);
+            controlText=control.GetComponentInChildren<Text>();
+            if(!replay && !still && draw.Items>0) Haptic();
+            void Sample(float delta)
+            {
+                if(settled || closed) return;
+                elapsed=Mathf.Min(draw.Duration,elapsed+delta);
+                var flash=draw.Items==0 || still?default:draw.Echo?
+                    EnergyRelease.SampleRecordedEcho(elapsed):EnergyRelease.SampleScenic(elapsed,1);
+                var origin=world.SampleRewardDraw(draw,elapsed,flash,still);
+                energy.Sample(elapsed,flash,draw.Seed,origin,draw.Echo,still);
+                var frame=new PrizeFlight(elapsed,draw.Echo,draw.Items,still);
+                score.Sample(frame,theme.Accent,origin,draw.Seed);
+                float age=elapsed-(draw.Echo?RecordedEchoStory.RevealAt:PracticeRewardCinematic.GainTime);
+                float hit=ImmersiveMotion.Punch(age,.34f);
+                for(int i=0;i<draw.Items;i++)
+                    hit=Mathf.Max(hit,.71f*ImmersiveMotion.Punch(elapsed-draw.Contact(i),.21f));
+                amount.text=draw.Readout(elapsed);
+                amount.rectTransform.localScale=Vector3.one*(still?1:1+(.15f*hit+.054f*frame.ScorePulse)*VisualPreferences.Draw.Kick);
+                face.Sweep(still?-1:age);
+                float settle=draw.Echo?RecordedEchoStory.SettleFor(draw.Items):PracticeRewardCinematic.CostTime;
+                bool landed=elapsed>=settle;
+                stage.text=draw.Life?(landed?(final?"本次人生已记录":"已入账"):
+                    age<0?draw.Trace:draw.Echo?"成果逐项揭晓":"成果特写"):line;
+                if(landed)
+                    trace.text=draw.Life?(draw.Cost.Length>0?"本次付出　"+draw.Cost:draw.Trace):
+                        (final?"最后一步":draw.Echo?"上一步":"这一步")+"  ·  "+Brief(draw.Trace,32);
+                if(elapsed<draw.Duration) return;
+                goalTick=null;
+                settled=true;
+                if(draw.Life) { Continue();return; }
+                controlText.text=button;
+            }
+            void Continue()
+            {
+                if(closed) return;
+                if(!settled && !draw.Life) {still=true; Sample(draw.Duration);return;}
+                closed=true;
+                goalTick=null;
+                goalBack=null;
+                after();
             }
             goalBack=Continue;
             goalTick=Sample;

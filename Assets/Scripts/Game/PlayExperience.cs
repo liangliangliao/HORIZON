@@ -8,6 +8,7 @@ namespace Horizon.Game
     [Serializable]
     public sealed class FeedbackBeat
     {
+        public string cardId;
         public string title;
         public string source;
         public int sourceDay;
@@ -35,6 +36,12 @@ namespace Horizon.Game
         public int presentedPages;
         public int preparedGates;
         public bool detailed;
+        // Only newly earned receipts opt in. Old saves and detail pages do
+        // not unexpectedly play a second film after an upgrade.
+        public bool showDraw;
+        public int drawsSeen;
+        public int DrawCount => !showDraw || beats == null ? 0 :
+            beats.Count + (kind == FeedbackKind.Deadline ? 1 : 0);
     }
 
     [Serializable]

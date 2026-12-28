@@ -23,11 +23,14 @@ namespace Horizon.Game
         public const float MaterializeAfter=.20f;
         private const float ResultSpacing=2.56f;
 
-        public readonly float PoseTime, Rest;
+        public readonly float PoseTime, Rest, Release, Assembly, ReaderLoad;
         public RecordedEchoStory(float pose, int count)
         {
             PoseTime=pose;
             Rest=Ease(SettleFor(count),DurationFor(count)-.22f,pose);
+            Release=Ease(0,.11f,pose)*(1-Ease(.15f,.69f,pose));
+            Assembly=.58f*Ease(.04f,.37f,pose)+.42f*Ease(.37f,1.12f,pose);
+            ReaderLoad=.76f*(1-Ease(0,.15f,pose));
         }
 
         public static float ResultTurnAt(int slot,int count) => PrizeAt+ResultSpacing*Math.Min(slot,Math.Max(0,count-1));

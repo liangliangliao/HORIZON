@@ -42,22 +42,12 @@
 
 ## 还原边界
 
-取自 [HORIZON c283f7f](https://github.com/liangliangliao/HORIZON/tree/c283f7f9cd14ffc9dbe39468765ca62382145f0b)。原即时 7.20 秒和原回声 8.00 秒的冲击帧都映射为新时钟零点。只保留冲击后的渲染。旧行动电影、按卡名生成的场景、冲击前收束、预告音和旧奖励抽取没有引入。
-
-| 原始文件或方法 | 当前文件与用途 |
-| --- | --- |
-| Game/PrizeDraw、PracticeRewardCinematic、RecordedEchoStory、CinematicEnergy、ImmersiveMotion | GoalDrawClock、ImmersiveMotion 和 GoalReceipt 保留脉冲、2.25 秒实物延迟、入账曲线、每项回声间隔 2.56 秒及落位时刻 |
-| UI/HorizonWorld3D.PracticeRewardCinematic.SamplePracticeGain | HorizonWorld3D.GoalReveal 沿用升起、旋转、停靠、落点和反弹 |
-| UI/HorizonWorld3D.RecordedEcho.BuildEchoApertures、PoseEchoSubjects、FrameEchoConduit | 保留各个独立闸门、开盖、落座和汇流，移除旧装备机关分支 |
-| UI/HorizonWorld3D.ScenicEnergy、PrizeFlightGraphic.DrawScore、CinematicRevealGraphic | 保留场景反光、波前、飞星、描边与分项脉冲。文字层使用本分支 uGUI 字体 |
-| HorizonRevealField、HorizonCaseEnergy、RevealStrike、RevealChime | 保留揭晓着色器与两段原有非音乐音效，去掉揭晓前的负时间着色分支 |
-
-新场景、取景、计数来源和对应目标的纪念章由 HorizonWorld3D.GoalStage、HorizonWorld3D.GoalPrizes 和 HorizonApp.GoalPlayback 负责。最终回声的三道闸门分别带回计划开端、中段和收尾的行动纪念章。所有计数从已记录的步骤计算，重看不会改变结果。
+[开奖源码与原片对照](REVEAL_RESTORATION.md) 记录了两种模式共用的冲击镜头、实景、实物、闸门、光效、逐件特写和计数来源。提交记录并收下结算后，主页上的人物会沿亮起的路径走向投影。完成计划时两者重合。
 
 ## 替换资产
 
 1. 编辑 Assets/Resources/GoalFilms.json。保留 14 个稳定 id。name、idea、first、second、third、reveal、echo、finale、relic 分别控制标题、想法、三镜、即时、后续、最终和物件名称。duration 设为 2 至 30 秒。三段分界在 28% 和 72%。更换 asset 可以令多个脚本指向同一套模型。
 2. 例如替换 project 的动作，在 Assets/Resources/GoalArt 放入 project.prefab 和 project-motion.anim。使用同一层级和动画绑定路径，根节点局部坐标原点在台面中央，Y 向上，朝向负 Z。建议主表演宽 3.4 个单位、高 2.2 个单位以内。动画直接按归一化时间采样，无需动画事件或修改玩法。缺少其中任一项时回退到程序化舞台。
-3. 可单独替换 project-relic.prefab。物件居中，直径约一个单位，正面朝负 Z，内部材质保持自足。即时和回声共用同一纪念物。保留闸门、弹起逻辑和计数器，避免把结算写进动画。
+3. 可单独替换 project-relic.prefab。物件居中，直径约一个单位，正面朝负 Z，内部材质保持自足。提供自定义模型后，即时和回声都使用它。默认即时演出用桌面物件，回声演出用档案室机关。保留闸门、弹起逻辑和计数器，避免把结算写进动画。
 4. 重新构建 APK 生效。资源是随包分发的，不会从网络加载用户提供的模型或执行远端代码。
-5. Unity 的 GoalStudioTests 会采集两份计划、目标切换、14 种动作与三类结算，产物在 HORIZON-v042-Expedition-Previews 的 8g 图片和 GoalFilms.mp4。录像示范筹划、练习和协作，以及即时开奖、行动回声和最终回声。录像直接采样游戏渲染帧，演示文件无声。
+5. Unity 的 GoalStudioTests 会采集两份计划、目标切换、14 种动作与三类结算，产物在 HORIZON-v042-Expedition-Previews 的 8g 图片和 GoalFilms.mp4。录像示范筹划、练习和协作，以及即时开奖、行动回声和最终回声。另有两段人生推演开奖和会计自考进度演示。录像直接采样游戏渲染帧，演示文件无声。

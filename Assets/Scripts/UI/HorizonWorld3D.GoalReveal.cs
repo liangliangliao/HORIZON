@@ -27,7 +27,7 @@ namespace Horizon.UI
             item.localPosition=Vector3.Lerp(new Vector3(lane*spread,.35f,-.22f),prizeLandings[axis],drift)+
                 Vector3.up*(lift*.49f*(1-drop)+bounce);
             item.localScale=Vector3.one*(width*spread*(.52f+.20f*lift*(1-drop)));
-            float pitch=axis==2 || axis==3?-48f*lift+19f*drop:0;
+            float pitch=prizeAxes[axis]==2 || prizeAxes[axis]==4?-48f*lift+19f*drop:0;
             item.localRotation=Quaternion.Euler(pitch-13*(1-drift),Mathf.Lerp(-86,21,lift)-21*drop,9*Mathf.Sin(Mathf.PI*drift));
             prizeSockets[axis].gameObject.SetActive(age >= (reduced?0:.85f));
             prizeBeams[axis].gameObject.SetActive(!reduced && age>=landingAge && age<landingAge+.18f);
@@ -148,6 +148,7 @@ namespace Horizon.UI
                 part.localScale=Vector3.one*scale;
                 part.localRotation=Quaternion.Euler(tilt,slot*12-36*(1-entrance),tilt*.37f);
                 part.localPosition=at-part.localRotation*(echoObjectCenters[i]*scale);
+                if(usesDevice[i]) PoseResourceMechanism(part,(RewardObjectKind)prizeAxes[i],Mathf.Max(land,entrance*.85f));
             }
         }
 
@@ -230,6 +231,12 @@ namespace Horizon.UI
             effectProperties.SetFloat("_Layer", layer);
             effectProperties.SetColor("_Color", tint);
             effectProperties.SetVector("_Cue", new Vector4(image, opacity, age, seed));
+            if(effect==caseWave)
+            {
+                var pos=effect.transform.localPosition;
+                var span=effect.transform.localScale;
+                effectProperties.SetVector("_Surface",new Vector4(pos.x-.12f,pos.z,span.x*.5f,span.y*.5f));
+            }
             effect.SetPropertyBlock(effectProperties);
         }
 

@@ -119,9 +119,8 @@ namespace Horizon
             world.ShowBoard();
             DrawValley(root);
             var plan=Goals.Selected;
-            string act=plan?.Next?.task.kind;
-            journey.Place(plan==null?FutureAim.Unset:act=="recover"?FutureAim.Breathe:
-                act=="consult" || act=="cooperate" || act=="care"?FutureAim.Connect:FutureAim.Create);
+            if(plan==null) journey.Place(FutureAim.Unset);
+            else PlaceGoalTraveller(plan,false);
             void Stories()
             {
                 if(archive.active!=null) ContinueRun();
@@ -163,6 +162,16 @@ namespace Horizon
             }
             var exit=Hit(root,"Explore lives",Stories,.26f,0,.74f,.06f);
             View.Label(exit.transform,"Explore label",archive.active!=null?"继续人生推演":"进入人生推演",28,Mist,TextAnchor.MiddleCenter,0,0,1,1);
+        }
+
+        private void PlaceGoalTraveller(GoalPlan plan,bool advance)
+        {
+            // The first completed step is immutable. A subsequent change of
+            // activity must never flip the destination to the opposite hill.
+            string first=plan.steps[0].task.kind;
+            var aim=first=="recover"?FutureAim.Breathe:
+                first=="consult" || first=="cooperate" || first=="care"?FutureAim.Connect:FutureAim.Create;
+            journey.PlacePlan(aim,plan.Count,plan.steps.Count,advance);
         }
 
         private void GoalList(int page)
