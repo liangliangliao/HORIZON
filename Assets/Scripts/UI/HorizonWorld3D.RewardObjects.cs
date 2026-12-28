@@ -37,7 +37,7 @@ namespace Horizon.UI
                 case RewardObjectKind.FocusLens:
                     Sculpt(item, "Optical rim", rewardRing, Vector3.zero, Vector3.one, gold);
                     Sculpt(item, "Rear optical bevel", rewardRing, new Vector3(0,0,.09f), Vector3.one*.96f, teal);
-                    Transform lens = Shape(item, "Glass lens", PrimitiveType.Cylinder, Vector3.zero, new Vector3(.75f,.025f,.75f), glass);
+                    Transform lens = Shape(item, "Glass lens", PrimitiveType.Cylinder, Vector3.zero, new Vector3(.75f,.025f,.75f), archiveGlass);
                     lens.localRotation = Quaternion.Euler(90,0,0);
                     if (form == RewardObjectForm.OpticalDevice)
                     {
@@ -45,7 +45,7 @@ namespace Horizon.UI
                         for(int i=1;i<=2;i++)
                         { Transform stage=Group("Optical stage "+i,item); stage.localPosition=new Vector3(0,0,i*.36f);
                             Sculpt(stage,"Lens rim",rewardRing,Vector3.zero,Vector3.one,ivory);
-                            Shape(stage,"Focusing glass",PrimitiveType.Cylinder,Vector3.zero,new Vector3(.75f,.025f,.75f),glass).localRotation=Quaternion.Euler(90,0,0); }
+                            Shape(stage,"Focusing glass",PrimitiveType.Cylinder,Vector3.zero,new Vector3(.75f,.025f,.75f),archiveGlass).localRotation=Quaternion.Euler(90,0,0); }
                     }
                     break;
                 case RewardObjectKind.WarmLamp:

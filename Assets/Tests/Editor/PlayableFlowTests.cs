@@ -721,6 +721,8 @@ namespace Horizon.Tests
             int guard = 0; float began = Time.realtimeSinceStartup;
             while (s.CompletedRun == null || Get<bool>(app, "busy") || Get<RectTransform>(app, "root").GetComponentsInChildren<Button>().Any(b => b.name == "Continue master event")) {
                 Assert.Less(Time.realtimeSinceStartup - began, 150, "Long UI flow stalled.");
+                var skip = Get<RectTransform>(app, "root").GetComponentsInChildren<Button>().FirstOrDefault(b => b.name == "Skip life draw");
+                if (skip != null) { skip.onClick.Invoke(); yield return null; continue; }
                 if (Get<bool>(app, "busy")) { yield return null; continue; }
                 Button masterEvent = Get<RectTransform>(app, "root").GetComponentsInChildren<Button>().FirstOrDefault(b => b.name == "Continue master event");
                 if (masterEvent != null) { if (masterEvent.interactable) masterEvent.onClick.Invoke(); yield return null; continue; }

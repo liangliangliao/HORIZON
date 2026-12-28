@@ -141,7 +141,7 @@ namespace Horizon.Tests
         // Use the runtime stage, overlay and clocks. Frames are sampled by elapsed
         // time so software rendering speed on the CI machine cannot change the cut.
         // Only this test renders hundreds of frames on the Linux software GPU.
-        [UnityTest, NUnit.Framework.Timeout(1800000)]
+        [UnityTest, NUnit.Framework.Timeout(2400000)]
         public IEnumerator CaptureGoalStageAndBothOriginalRenderers()
         {
             yield return new EnterPlayMode();
@@ -153,7 +153,7 @@ namespace Horizon.Tests
 
         private IEnumerator Capture()
         {
-            const int width=432, height=768, fps=15;
+            const int width=432, height=768, fps=12;
             var canvas=root.GetComponentInParent<Canvas>();
             var output=new RenderTexture(width,height,24);output.Create();
             var pixels=new Texture2D(width,height,TextureFormat.RGB24,false);

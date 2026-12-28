@@ -165,7 +165,7 @@ namespace Horizon.UI
                     new Vector3(-.18f,.34f,-.28f),detail);
             caseLight.transform.localPosition=key;
             caseLight.color = Color.Lerp(light, new Color(1, .89f, .71f), release.Flash);
-            caseLight.intensity=reduced?.32f:.10f+.56f*detail+.33f*contact+
+            caseLight.intensity=reduced?.26f:.10f+.33f*detail+.23f*contact+
                 VisualPreferences.Draw.Light*(release.Flash*1.72f+release.Fire*.63f);
             if (bloom != null) bloom.Echo = low || reduced ? 0 : (release.Flash * .27f + release.Fire * .21f)*VisualPreferences.Draw.Light;
             Vector3 worldSeam = actionTable.TransformPoint(seam);

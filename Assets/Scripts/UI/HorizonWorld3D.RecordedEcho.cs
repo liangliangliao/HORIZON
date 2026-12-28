@@ -6,7 +6,7 @@ namespace Horizon.UI
 {
     public sealed partial class HorizonWorld3D
     {
-        private Material enamel,bronze,timber,parchment,ink,indicator,archiveWall;
+        private Material enamel,bronze,timber,parchment,ink,indicator,archiveWall,archiveGlass;
         private Light echoLamp,echoWindow,movieLight;
         private Transform echoImprint;
         private Renderer echoFire,echoCore;
@@ -38,6 +38,7 @@ namespace Horizon.UI
             if(enamel==null)
             {
                 archiveWall=Lit(new Color(.19f,.245f,.277f));
+                archiveGlass=Glow(new Color(.11f,.91f,.90f,.39f));
                 indicator=Lit(new Color(.19f,.30f,.29f));
                 enamel=ArchiveMaterial(new Color(.064f,.175f,.20f),.37f,.30f);
                 bronze=ArchiveMaterial(new Color(.72f,.45f,.21f),.67f,.30f);
@@ -65,6 +66,9 @@ namespace Horizon.UI
             Box(echoTrace,"Warm paper light",new Vector3(-1.01f,1.738f,2.58f),new Vector3(.37f,.024f,.18f),warmLight);
             echoLamp=EchoPractical("Desk bounce",new Vector3(-.91f,1.82f,2.44f),new Color(1,.71f,.45f),3.8f);
             echoWindow=EchoPractical("Window bounce",new Vector3(.84f,2.03f,3.54f),new Color(.43f,.64f,1),4.0f);
+            // These are broad fills. Reserve the per-pixel point light for the
+            // object in focus, avoiding two additive passes over every mesh.
+            echoWindow.renderMode=echoLamp.renderMode=LightRenderMode.ForceVertex;
 
             Transform echoArrivalMark=Group("Stable echo receipt anchor",echoTrace);
             echoArrivalMark.localPosition=EchoArrival;
@@ -183,6 +187,10 @@ namespace Horizon.UI
             }
             Vector3 mount=EchoArrival+new Vector3(0,.104f,-.251f);
             FrameTheme(mount,age,still,.80f);
+            // The original two mounts left room for a book. The middle mount
+            // of a three-part finale falls directly behind that same book.
+            float shelve=Smooth(1.85f,2.72f,age);
+            revealSubject.Root.localPosition+=new Vector3(0,-.10f,.79f)*shelve;
             Vector3 mark=echoTrace.InverseTransformPoint(LastDetail(revealSubject,true));
             Vector3 echoChargeOrigin=Vector3.Lerp(mount+Vector3.up*.251f,mark,still?0:CloseUp(age));
             PoseEchoSubjects(story,still);
@@ -204,8 +212,8 @@ namespace Horizon.UI
                 hero=echoTrace.InverseTransformPoint(item.TransformPoint(echoObjectCenters[focus]));
                 hero=Vector3.Lerp(EchoGateCenter(focus,results),hero,Smooth(RecordedEchoStory.MaterializeAfter,.48f,resultAge));
             }
-            echoLamp.intensity=Mathf.Lerp(1.12f,.37f,impact)+.56f*prize+.33f*story.Rest;
-            echoWindow.intensity=Mathf.Lerp(.58f,.25f,impact)+.21f*story.Rest;
+            echoLamp.intensity=(Mathf.Lerp(1.12f,.37f,impact)+.56f*prize+.33f*story.Rest)*.52f;
+            echoWindow.intensity=(Mathf.Lerp(.58f,.25f,impact)+.21f*story.Rest)*.64f;
             movieLight.transform.localPosition=Vector3.Lerp(device,hero,prize)+
                 new Vector3(0,.30f,-.34f);
             // Move the point source back at impact. A point source inside
@@ -216,7 +224,7 @@ namespace Horizon.UI
             movieLight.range=4.4f;
             movieLight.color=Color.Lerp(Color.Lerp(echoTint,EchoGold,impact),
                 new Color(1f,.87f,.71f),prize);
-            movieLight.intensity=.24f+(.97f*release.Flash+.56f*release.Fire)*VisualPreferences.Draw.Light+1.05f*prize;
+            movieLight.intensity=.11f+(.97f*release.Flash+.56f*release.Fire)*VisualPreferences.Draw.Light+.37f*prize;
             if(bloom!=null) bloom.Echo=still || SystemInfo.graphicsShaderLevel<35?0:(.065f*release.Flash+.069f*release.Fire)*VisualPreferences.Draw.Light;
 
             bool wide=still;
@@ -224,9 +232,10 @@ namespace Horizon.UI
             float back=wide?0:Smooth(settle-.16f,draw.Duration-.32f,pose);
             float aspect=Mathf.Max(.30f,Mathf.Min(.58f,WorldCamera.aspect));
             float distance=Mathf.Max(3.0f,1.64f/aspect)+.53f*back-.75f*forward+.68f*impact*VisualPreferences.Draw.Kick+(wide?.78f:0);
+            if(results>2) distance+=.48f*back;
             float lens=43f-6*forward+5*impact*VisualPreferences.Draw.Kick+4*back;
             Vector3 look=Vector3.Lerp(new Vector3(-.33f,1.51f,2.26f),new Vector3(.16f,1.46f,2.22f),forward);
-            look=Vector3.Lerp(look,new Vector3(-.05f,1.47f,2.27f),back);
+            look=Vector3.Lerp(look,new Vector3(.03f,1.47f,2.27f),back);
             if(wide) look=new Vector3(-.08f,1.51f,2.26f);
             Vector3 camera=look+new Vector3(Mathf.Lerp(-.53f,.22f,forward),.87f-.22f*forward+.12f*back,-distance);
             if(!wide)
