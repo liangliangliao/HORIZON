@@ -108,6 +108,16 @@ namespace Horizon.UI
             }
             switch(draw.Kind)
             {
+                case "begin":return Sets["walk"];
+                case "courage":return Sets["jog"];
+                case "author":return Sets["plan"];
+                case "control":return Sets["explore"];
+                case "release":return Sets["together"];
+                case "repair":return Sets["forge"];
+                case "teach":return Sets["teach"];
+                case "serve":return Sets["garden"];
+                case "renew":return Sets["visit"];
+                case "boundary":return Sets["tidy"];
                 case "orient":return Sets["tidy"];
                 case "project":return new RevealTheme(PracticeSet.Desk,PracticeProp.Map,RevealMotif.Route);
                 case "choose":return Sets["plan"];

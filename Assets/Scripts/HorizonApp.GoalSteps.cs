@@ -28,7 +28,7 @@ namespace Horizon
                 if (step.Done) Icon(row,Mark.Star,tint,.069f,.52f,.073f,.37f);
                 else Caption("Number",(i+1).ToString("00"),35,tint,y-.097f,y,.061f,.159f,TextAnchor.MiddleCenter);
                 Caption("Subgoal",Brief(step.task.title,22),35,next?Amber:Paper,y-.055f,y,.177f,.872f);
-                Caption("Timing",Brief((next?"下一步  ·  ":"")+step.task.stage+"  ·  "+step.task.when,28),26,Mist,y-.097f,y-.052f,.177f,.882f);
+                Caption("Timing",Brief(step.Done?step.finished+"  ·  "+step.evidence:(next?"下一步  ·  ":"")+step.task.stage+"  ·  "+step.task.when,28),26,Mist,y-.097f,y-.052f,.177f,.882f);
                 Icon(row,Mark.Arrow,tint,.947f,.49f,.045f,.32f);
                 View.Fill(row,"Divider",Rule,.12f,0,.98f,.009f);
             }
@@ -71,7 +71,8 @@ namespace Horizon
             View.Fill(root,"Rule",Rule,.065f,.452f,.935f,.453f);
             if(step.Done)
             {
-                Caption("Date","实践记录   ·   "+step.finished,29,Palette.Mint,.395f,.445f);
+                Caption("Date","实践记录   ·   "+step.finished,29,Palette.Mint,.395f,.445f,.066f,.631f);
+                if(step.Rehearsed) GoalButton("Review rehearsal","预演与实际",()=>GoalReview(plan,index,Return,false),.391f,.45f,.65f,.936f,false,27);
                 GoalParagraph("Evidence",step.evidence,34,.169f,.381f);
                 bool finale=index==plan.steps.Count-1;
                 GoalButton("Replay action","即时开奖",()=>PlayGoalReveal(plan,index,GoalReveal.Immediate,true,Return),.056f,.14f,.063f,index==0&&!finale?.937f:.488f);
@@ -82,7 +83,8 @@ namespace Horizon
             Caption("Proof title","怎样确认做到了",30,Palette.Mint,.395f,.445f);
             GoalParagraph("Proof",design.proof,34,.273f,.381f);
             var film=Films.Find(design.kind);
-            GoalButton("Preview film","预演   ·   "+film.name,()=>PlayGoalFilm(film,design.title,Return),.177f,.247f,.064f,.64f,false,31);
+            if(current) GoalButton("Rehearse step",step.Rehearsed?"改预案":"预演困难",()=>RehearseStep(plan,step,Return),.177f,.247f,.064f,.346f,false,30);
+            GoalButton("Preview film","看动画",()=>PlayGoalFilm(film,design.title,Return),.177f,.247f,current?.361f:.064f,.64f,false,30);
             GoalButton("Edit step","修改步骤",()=>EditGoalStep(plan,index,design.Copy(),Return),.177f,.247f,.658f,.936f,false,31);
             if(!current)
             {
@@ -102,14 +104,44 @@ namespace Horizon
         {
             GoalPage("实践记录",back);
             Caption("Action",step.task.title,45,Paper,.763f,.872f);
-            GoalParagraph("Task",step.task.action,34,.563f,.75f);
-            Caption("Check","完成标准",29,Amber,.508f,.562f);
-            GoalParagraph("Proof",step.task.proof,32,.376f,.503f);
+            if(step.Rehearsed)
+            {
+                Caption("Check","事先想好的办法",29,Amber,.697f,.755f);
+                GoalParagraph("Fallback plan","如果"+step.obstacle+"，我可以"+step.response,32,.556f,.695f);
+                Caption("Review choice","这次实际怎样？  ·  可选",28,Palette.Mint,.49f,.552f);
+                var options=new Button[3];
+                void Choose(RehearsalReview choice)
+                {
+                    step.review=choice;
+                    for(int j=0;j<options.Length;j++)
+                    {
+                        bool picked=(int)choice==j+1;
+                        options[j].targetGraphic.color=picked?Palette.Mint:Slate;
+                        options[j].GetComponentInChildren<Text>().color=picked?Night:Paper;
+                    }
+                }
+                string[] labels={"顺利完成","用上预案","换了做法"};
+                for(int i=0;i<3;i++)
+                {
+                    float x=.062f+i*.297f;
+                    var option=(RehearsalReview)(i+1);
+                    options[i]=GoalButton("Review "+option,labels[i],()=>Choose(step.review==option?RehearsalReview.Unset:option),
+                        .416f,.486f,x,x+.28f,false,29);
+                }
+                Choose(step.review);
+                GoalParagraph("Proof","完成标准  ·  "+step.task.proof,29,.31f,.406f);
+            }
+            else
+            {
+                GoalParagraph("Task",step.task.action,34,.563f,.75f);
+                Caption("Check","完成标准",29,Amber,.508f,.562f);
+                GoalParagraph("Proof",step.task.proof,32,.376f,.503f);
+            }
             string pendingEvidence=step.note ?? "";
-            GoalInput("Evidence",pendingEvidence,"实际做了什么？写下结果或遇到的问题，不填敏感信息。",v=>{step.note=v; pendingEvidence=v;},240,.202f,.365f);
-            var hint=Caption("Evidence note","这份记录保存在本机。提交后将揭晓本次实践。",27,Mist,.134f,.199f);
-            GoalButton("Defer","稍后再做",()=>{ Save();ShowGoals(); },.036f,.122f,.061f,.382f);
-            GoalButton("Record practice","我已实践，查看结果",()=>{
+            GoalInput("Evidence",pendingEvidence,"写下实际做过的事和结果。",v=>{step.note=v; pendingEvidence=v;},240,.172f,step.Rehearsed?.30f:.365f);
+            var hint=Caption("Evidence note","记录仅保存在本机。没做完可以先存草稿。",26,Mist,.116f,.17f);
+            GoalButton("Defer","存草稿",()=>{ Save();ShowGoals(); },.027f,.111f,.061f,.382f);
+            GoalButton("Record practice","已做完，留下记录",()=>{
                 if(!Goals.Record(step,pendingEvidence,DateTime.Now))
                 { hint.text="先写下自己实际做过的事，再提交。";hint.color=Peach;return; }
                 if(!saveStore.Save(archive))
@@ -118,7 +150,7 @@ namespace Horizon
                     hint.text="记录未能保存，请检查本机空间和存档状态。";hint.color=Peach;return;
                 }
                 ResumeGoalReveal();
-            },.036f,.122f,.40f,.939f,true,32);
+            },.027f,.111f,.40f,.939f,true,32);
         }
 
         private void EditGoalStep(GoalPlan plan,int index,StepDesign copy,Action back)
@@ -143,17 +175,29 @@ namespace Horizon
             },.016f,.101f,primary:true);
         }
 
-        private void PickFilm(StepDesign copy,Action back)
+        private void PickFilm(StepDesign copy,Action back,int page=0)
         {
-            GoalPage("选择行动剧本",back);
             var library=Films.scenes;
-            for(int i=0;i<library.Length;i++)
+            const int size=8;
+            int pages=(library.Length+size-1)/size;
+            GoalPage("选择行动动画",back);
+            Caption("Film page","第 "+(page+1)+" / "+pages+" 页    ·    点名称选用，也可以先试看",28,Mist,.82f,.879f);
+            for(int i=page*size;i<Math.Min(library.Length,(page+1)*size);i++)
             {
+                float top=.815f-(i%size)*.077f;
                 var film=library[i];
-                float x=i%2==0?.065f:.513f,y=.846f-.105f*(i/2);
-                GoalButton("Film "+film.id,film.name,()=>{copy.kind=film.id;back();},y-.088f,y,x,x+.421f,film.id==copy.kind,30);
+                var entry=Hit(root,"Film "+film.id,()=>{copy.kind=film.id;back();},.052f,top-.074f,.744f,top);
+                bool selected=film.id==copy.kind;
+                View.Label(entry.transform,"Scene",film.name+(selected?"   ·   已选":""),34,selected?Amber:Paper,
+                    TextAnchor.MiddleLeft,.025f,.38f,.99f,1);
+                View.Label(entry.transform,"Idea",Brief(film.idea,25),25,Mist,TextAnchor.MiddleLeft,.025f,0,.99f,.44f);
+                View.Fill(root,"Divider",Rule,.063f,top-.076f,.935f,top-.075f);
+                GoalButton("Watch "+film.id,"试看",()=>PlayGoalFilm(film,copy.title,()=>PickFilm(copy,back,page)),
+                    top-.066f,top-.009f,.764f,.937f,false,26);
             }
-            GoalButton("Auto film","按行动重新匹配",()=>{copy.kind=GoalFilms.Match(copy.title+" "+copy.action);back();},.045f,.12f);
+            if(page>0) GoalButton("Earlier films","上一页",()=>PickFilm(copy,back,page-1),.117f,.18f,.062f,.485f);
+            if(page+1<pages) GoalButton("More films","下一页",()=>PickFilm(copy,back,page+1),.117f,.18f,.515f,.938f);
+            GoalButton("Auto film","按行动重新匹配",()=>{copy.kind=GoalFilms.Match(copy.title+" "+copy.action);back();},.024f,.101f,primary:true);
         }
     }
 }

@@ -25,6 +25,7 @@ namespace Horizon
         private readonly int[] forecastOffsets = new int[6];
         private int requestedLifeLength = 12;
         private Rect lastSafeArea;
+        private int screenWidth, screenHeight;
         private int viewGeneration;
         private HorizonProgress Vision { get { return HorizonProgress.Resolve(session, archive.journey, archive.calibrations); } }
 
@@ -56,7 +57,7 @@ namespace Horizon
             CanvasScaler scaler = canvasObject.GetComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1080, 1920);
-            scaler.matchWidthOrHeight = 0.5f;
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
             root = View.Rect(canvasObject.transform, "Safe area", 0, 0, 1, 1);
             ApplySafeArea();
             if (FindObjectOfType<EventSystem>() == null)
@@ -76,7 +77,7 @@ namespace Horizon
 
         private void Update()
         {
-            if (!Screen.safeArea.Equals(lastSafeArea)) ApplySafeArea();
+            if (Screen.width!=screenWidth || Screen.height!=screenHeight || !Screen.safeArea.Equals(lastSafeArea)) ApplySafeArea();
             if (!VisualPreferences.Paused && overlay == null && Application.isPlaying) goalTick?.Invoke(Mathf.Min(.12f,Time.unscaledDeltaTime));
             if (Input.GetKeyDown(KeyCode.Escape)) HandleBack();
             if (backRequested && !busy && overlay == null) { backRequested = false; ShowSettings(); }
@@ -115,18 +116,44 @@ namespace Horizon
             if (parallelPlaying) SaveParallelSession();
         }
 
+        // Decoration uses the whole display. Controls and text stay inside the
+        // OS safe area, including after a navigation bar or cut-out change.
+        private RectTransform valley;
+        private readonly List<RectTransform> bleeds=new List<RectTransform>();
+        private void EdgeToEdge(RectTransform item)
+        {
+            bleeds.Add(item);
+            ExpandToScreen(item);
+        }
+        private void ExpandToScreen(RectTransform item)
+        {
+            var a=root.anchorMin;
+            var size=root.anchorMax-a;
+            item.anchorMin=new Vector2(-a.x/size.x,-a.y/size.y);
+            item.anchorMax=new Vector2((1-a.x)/size.x,(1-a.y)/size.y);
+        }
+
         private void ApplySafeArea()
         {
             Rect safe = Screen.safeArea;
             lastSafeArea = safe;
-            root.anchorMin = new Vector2(safe.xMin / Screen.width, safe.yMin / Screen.height);
-            root.anchorMax = new Vector2(safe.xMax / Screen.width, safe.yMax / Screen.height);
+            screenWidth=Mathf.Max(1,Screen.width); screenHeight=Mathf.Max(1,Screen.height);
+            // Android can report an empty safe area while the window is changing.
+            if (safe.width<=0 || safe.height<=0) safe=new Rect(0,0,screenWidth,screenHeight);
+            root.anchorMin = new Vector2(Mathf.Clamp01(safe.xMin/screenWidth), Mathf.Clamp01(safe.yMin/screenHeight));
+            root.anchorMax = new Vector2(Mathf.Clamp01(safe.xMax/screenWidth), Mathf.Clamp01(safe.yMax/screenHeight));
+            world.SetFilmArea(root.anchorMin, root.anchorMax);
+            if(valley!=null) FitValley();
+            foreach(var item in bleeds) if(item!=null) ExpandToScreen(item);
+            if(!VisualPreferences.Paused && overlay==null) goalTick?.Invoke(0);
         }
 
         private void Clear(bool immersive = false)
         {
             CancelAIRequest();
             viewGeneration++;
+            valley=null;
+            bleeds.Clear();
             goalBack = null;
             goalTick = null;
             goalSettingsReturn = null;
@@ -155,15 +182,19 @@ namespace Horizon
 
         private void ShowIntro()
         {
-            Clear();
-            View.Fill(root, "Black", Color.black, 0, 0, 1, 1);
-            View.Label(root, "First question", "你想走向怎样的未来？", 51, Palette.Text,
-                TextAnchor.MiddleCenter, 0.08f, 0.48f, 0.92f, 0.59f);
-            View.Button(root, "Goals", "我的目标行动", ShowGoals, .14f,.61f,.86f,.692f,Amber,Night,36);
-            View.Button(root, "Intro story chapters", "开始故事挑战", ShowChapterSelection,
-                0.14f, 0.36f, 0.86f, 0.44f, Palette.Mint, Palette.Ink, 36);
-            View.Button(root, "Look", "自由探索一生", () => StartCoroutine(IntroSequence()),
-                0.25f, 0.255f, 0.75f, 0.325f, Palette.Panel, Palette.Text, 30);
+            Clear(true);
+            world.ShowBoard();
+            DrawValley(root);
+            journey.Place(FutureAim.Create);
+            goalBack=ShowGoals;
+            Icon(root,Mark.Dawn,Amber,.10f,.945f,.075f,.055f);
+            Caption("Wordmark","人 生 推 演",33,Paper,.905f,.978f,.16f,.6f);
+            Caption("First question","如果这样选，明天会怎样？",50,Paper,.77f,.87f,.056f,.944f,TextAnchor.MiddleCenter);
+            Caption("Play this life","先选方向，每天做一件事",44,Paper,.401f,.48f);
+            Caption("What returns","看看它怎样影响以后几天的精力和机会。\n这里可以试错，现实目标的进度会保留。",32,Mist,.302f,.402f);
+            GoalButton("Look","开始 12 天推演",()=>StartCoroutine(IntroSequence()),.203f,.289f,primary:true,size:37);
+            GoalButton("Intro story chapters","选择一段故事挑战",ShowChapterSelection,.112f,.187f);
+            GoalButton("Goals","返回我的目标",ShowGoals,.023f,.096f);
         }
 
         private IEnumerator IntroSequence()

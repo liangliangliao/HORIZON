@@ -92,7 +92,7 @@ namespace Horizon
             CancelAIRequest();
             if (overlay != null) { overlay.gameObject.SetActive(false); Destroy(overlay.gameObject); }
             overlay = View.Rect(root, "Product settings", 0, 0, 1, 1);
-            View.Fill(overlay, "Settings shade", new Color(0.008f, 0.022f, 0.04f, 0.985f), 0, 0, 1, 1, true);
+            View.Fill(overlay, "Settings shade", new Color(0.008f, 0.022f, 0.04f, 0.985f), -1, -1, 2, 2, true);
             View.Label(overlay, "Settings heading", title, 43, Palette.Text, TextAnchor.MiddleLeft,
                 0.075f, 0.866f, 0.925f, 0.934f);
             View.Label(overlay, "Settings subtitle", subtitle, 25, Palette.Muted, TextAnchor.MiddleLeft,
@@ -102,44 +102,41 @@ namespace Horizon
 
         private void RenderSettings()
         {
-            SettingsPanel("留一会儿，再继续", saveStore.WriteBlocked ? "当前游戏暂停 · 新版本存档已保留" :
-                saveStore.Notice == null ? "人生已保存 · 当前游戏暂停" : "当前游戏暂停 · 存档情况见下方");
+            SettingsPanel("设置", "只控制自动播放。关闭后照常记录，仍可从已完成的步骤回看。");
             PlayerPreferences p = archive.preferences;
-            SettingRow(0, "声音", "行动与回声的提示音", p.sound, () => p.sound = !p.sound);
-            SettingRow(1, "环境音乐", "安静的地平线与未来站", p.ambience, () => p.ambience = !p.ambience);
-            SettingRow(2, "震动", "行动和回声抵达时的触感", p.haptics, () => p.haptics = !p.haptics);
-            SettingRow(3, "减弱动效", "跳过投射与迈步，关闭闪屏与抖动", p.reducedMotion, () => p.reducedMotion = !p.reducedMotion);
-            SettingRow(4, "省电画质", "30帧，关闭光晕与实时阴影", p.batterySaver, () => p.batterySaver = !p.batterySaver);
-            View.Button(overlay, "Life backups", "备份 / 导入人生", RenderBackupTools,
-                0.075f, 0.269f, 0.49f, 0.332f, Palette.Panel, Palette.Text, 24);
-            View.Button(overlay, "Online AI settings", "在线 AI", () => { aiSettingsReturnToFuture = false; ShowAISettings(); },
-                0.51f, 0.269f, 0.925f, 0.332f, Palette.Panel, Palette.Mint, 26);
-            string status = saveStore.Notice ?? "自动保留当前与上一份安全存档。";
-            View.Label(overlay, "Storage status", status, 22, Palette.Muted,
-                TextAnchor.MiddleLeft, 0.075f, 0.183f, 0.925f, 0.25f);
-            View.Button(overlay, "Close settings", "继续这段人生", CloseSettings,
-                0.075f, 0.085f, 0.925f, 0.161f, Palette.Mint, Palette.Ink, 31);
-            if (archive.runs.Count > 0) View.Button(overlay, "Home from settings", "回到地平线", () =>
-                { CloseSettings(); ShowHome(); }, 0.075f, 0.018f, 0.49f, 0.068f, Palette.Deep, Palette.Muted, 23);
-            if (archive.runs.Count > 0) View.Button(overlay, "Quit saved life", "保存并离开", () =>
-                { PersistLiveLife(); Application.Quit(); }, 0.51f, 0.018f, 0.925f, 0.068f, Palette.Deep, Palette.Muted, 23);
-            else View.Button(overlay, "Quit saved life", "保存并离开", () => { PersistLiveLife(); Application.Quit(); },
-                0.13f, 0.018f, 0.87f, 0.068f, Palette.Deep, Palette.Muted, 23);
+            SettingRow(5, .746f, "即时开奖", "完成当下的行动后播放", !p.skipImmediate, () => p.skipImmediate = !p.skipImmediate);
+            SettingRow(6, .672f, "回声开奖", "包含后续回声和最终回声", !p.skipEcho, () => p.skipEcho = !p.skipEcho);
+            SettingRow(3, .598f, "减弱动效", "人物停步，跳过动画，保留结果", p.reducedMotion, () => p.reducedMotion = !p.reducedMotion);
+            SettingRow(4, .524f, "省电画质", "限制为 30 帧，减少光影", p.batterySaver, () => p.batterySaver = !p.batterySaver);
+            SettingRow(0, .436f, "声音", "行动、开奖与环境声音的总开关", p.sound, () => p.sound = !p.sound);
+            SettingRow(1, .362f, "环境音乐", "在声音开启时播放", p.ambience, () => p.ambience = !p.ambience);
+            SettingRow(2, .288f, "振动", "轻触蓄力与回声抵达时的触感", p.haptics, () => p.haptics = !p.haptics);
+            View.Button(overlay, "Life backups", "备份与导入", RenderBackupTools,
+                .075f,.204f,.486f,.268f,Slate,Paper,29);
+            View.Button(overlay, "Online AI settings", "配置 AI", () => { aiSettingsReturnToFuture = false; ShowAISettings(); },
+                .514f,.204f,.925f,.268f,Slate,Paper,29);
+            View.Label(overlay, "Storage status", saveStore.Notice ?? "已暂停。进度和设置自动保存在本机。", 24,Mist,
+                TextAnchor.MiddleLeft,.075f,.15f,.925f,.202f);
+            View.Button(overlay, "Close settings", "返回", CloseSettings,
+                .075f,.078f,.925f,.15f,Amber,Night,34);
+            if (!IsPractice) View.Button(overlay, "Home from settings", "目标首页", () =>
+                { CloseSettings(); ShowGoals(); }, .075f,.012f,.49f,.072f,Palette.Deep,Mist,26);
+            View.Button(overlay, "Quit saved life", "保存并离开", () =>
+                { PersistLiveLife(); Application.Quit(); }, IsPractice?.075f:.51f,.012f,.925f,.072f,Palette.Deep,Mist,26);
             View.RefreshText(overlay);
         }
 
-        private void SettingRow(int index, string title, string detail, bool value, Action toggle)
+        private void SettingRow(int index,float y,string title,string detail,bool value,Action toggle)
         {
-            float y = 0.714f - index * 0.09f;
-            View.Panel(overlay, title + " setting row", Palette.Panel, 0.075f, y, 0.925f, y + 0.079f, 22);
-            View.Label(overlay, title + " title", title, 29, Palette.Text, TextAnchor.MiddleLeft,
-                0.105f, y + 0.034f, 0.68f, y + 0.074f);
-            View.Label(overlay, title + " detail", detail, 21, Palette.Muted, TextAnchor.MiddleLeft,
-                0.105f, y + 0.005f, 0.705f, y + 0.036f);
-            View.Button(overlay, "Toggle " + index, value ? "开启" : "关闭", () =>
-                { toggle(); ApplyPreferences(); Save(); RenderSettings(); },
-                0.73f, y + 0.012f, 0.9f, y + 0.067f, value ? Palette.Mint : Palette.Deep,
-                value ? Palette.Ink : Palette.Muted, 25);
+            // One generous touch surface. State is legible without colour.
+            var row=Hit(overlay,"Toggle "+index,()=>{
+                toggle(); ApplyPreferences(); Save(); RenderSettings();
+            },.075f,y,.925f,y+.067f).transform;
+            View.Panel(row,"Surface",Slate,0,0,1,1,18);
+            View.Label(row,"Option",title,32,Paper,TextAnchor.MiddleLeft,.038f,.41f,.76f,.98f);
+            View.Label(row,"Effect",detail,24,Mist,TextAnchor.MiddleLeft,.038f,.024f,.76f,.48f);
+            View.Panel(row,"State",value?Palette.Mint:Night,.782f,.18f,.966f,.82f,40);
+            View.Label(row,"Value",value?"已开":"已关",27,value?Night:Mist,TextAnchor.MiddleCenter,.782f,.18f,.966f,.82f);
         }
 
         private void CloseSettings()

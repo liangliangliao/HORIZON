@@ -21,7 +21,8 @@ namespace Horizon.Game
     {
         public GoalFilm[] scenes;
         public static readonly string[] Kinds = { "orient","project","choose","learn","practice","verify","create",
-            "consult","cooperate","recover","adapt","commit","care","persist" };
+            "consult","cooperate","recover","adapt","commit","care","persist",
+            "begin","courage","author","control","release","repair","teach","serve","renew","boundary" };
         public static GoalFilms Read(string json)
         {
             var bank = JsonUtility.FromJson<GoalFilms>(json);
@@ -35,6 +36,16 @@ namespace Horizon.Game
         public static string Match(string text)
         {
             text = (text ?? "").ToLowerInvariant();
+            if (Has("修复","补救","更正","道歉","弥补","赔偿","修补")) return "repair";
+            if (Has("授权","让对方决定","自主选择","尊重意愿","解除限制","征得同意","无障碍")) return "release";
+            if (Has("传授","带教","授课","教会","分享经验","培训新人","写教程","教学")) return "teach";
+            if (Has("志愿","公益","社区服务","服务他人","改善用户","捐赠","受益人")) return "serve";
+            if (Has("害怕","恐惧","鼓起勇气","上台","面试","答辩","公开演讲","当众")) return "courage";
+            if (Has("可控","不可控","备选","风险预案","等待结果","跟踪申请","追踪申请")) return "control";
+            if (Has("拒绝","设限","划清界限","保护时间","减少承诺","暂停接单","时间边界")) return "boundary";
+            if (Has("标准制定","制定标准","定义标准","价值观","价值排序","确立原则","设定指标","定下标准")) return "author";
+            if (Has("第二阶段","新一轮","下一轮","新方向","重启","转型","进阶")) return "renew";
+            if (Has("零基础起步","试一次","初次","首次","第一步","第一次","最小版本","先试")) return "begin";
             if (Has("反馈","请教","咨询","访谈","导师","采访","问问")) return "consult";
             if (Has("复盘","重试","纠正","错题","修改","调整","重做","改进")) return "adapt";
             if (Has("核对","验证","核实","检查","评估","验收","试卷","模拟考","复测")) return "verify";

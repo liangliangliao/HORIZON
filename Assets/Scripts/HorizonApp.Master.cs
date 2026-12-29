@@ -22,7 +22,7 @@ namespace Horizon
 
         private void BuildMasterHome()
         {
-            View.Button(root, "Master hub", "HORIZON ME · 想象与现实", ShowMasterHub,
+            View.Button(root, "Master hub", "行动预演与回顾", ShowMasterHub,
                 0.12f, 0.532f, 0.88f, 0.58f, Palette.Panel, Palette.Mint, 28);
             View.Label(root, "Master version", "v" + MasterSpecification.Version + "  ·  SEE FARTHER. IMAGINE DEEPER.", 20,
                 Palette.Muted, TextAnchor.MiddleCenter, 0.05f, 0.018f, 0.95f, 0.06f);
@@ -36,10 +36,10 @@ namespace Horizon
         private RectTransform MasterPage(string name, string title, Action back = null)
         {
             CloseMasterPage(); overlay = View.Rect(root, name, 0, 0, 1, 1);
-            View.Fill(overlay, "Master shade", new Color(0.009f, 0.023f, 0.04f, 0.985f), 0, 0, 1, 1, true);
+            View.Fill(overlay, "Master shade", new Color(0.009f, 0.023f, 0.04f, 0.985f), -1, -1, 2, 2, true);
             View.Label(overlay, "Master title", title, 43, Palette.Mint, TextAnchor.MiddleLeft, 0.07f, 0.87f, 0.73f, 0.95f);
             View.Button(overlay, "Back master", "返回", back ?? CloseMasterPage, 0.765f, 0.882f, 0.93f, 0.939f, Palette.Panel, Palette.Text, 26);
-            View.Button(overlay, "Master back", "返回", back ?? CloseMasterPage, 0.18f, 0.035f, 0.82f, 0.095f, Palette.Panel, Palette.Text, 28);
+            View.Button(overlay, "Master back", back==null?"回到推演":"返回上一步", back ?? CloseMasterPage, 0.18f, 0.035f, 0.82f, 0.095f, Palette.Panel, Palette.Text, 28);
             return overlay;
         }
         private void PersistMasterAction()
@@ -48,19 +48,74 @@ namespace Horizon
         private void ShowMasterHub()
         {
             if (busy) return;
-            executionFromBoard = false;
-            MasterPage("Horizon me hub", "H O R I Z O N  M E");
-            View.Label(overlay, "Behavior summary", archive.me.Summary, 27, Palette.Text, TextAnchor.UpperLeft, 0.075f, 0.745f, 0.925f, 0.855f);
-            string[] names = { "想象演练 · IMAGINE", "行动发动机 · EXECUTE", "内在议会 · COUNCIL", "知识熔炉 · FORGE", "未来轨道 · ORBIT", "现实桥梁 · REALITY", "世界观卡组", "人生模式与平行比较" };
-            Action[] callbacks = { () => { archive.playGuide.imagineFromBoard = false; ShowImagineSetup(); }, ShowExecution, ShowCouncil, ShowForge, ShowOrbit, ShowReality, ShowWorldviews, ShowModes };
-            for (int i = 0; i < names.Length; i++)
-            { float y = 0.64f - (i / 2) * 0.10f, x = i % 2 == 0 ? 0.07f : 0.52f;
-                View.Button(overlay, "Master feature " + i, names[i], callbacks[i], x, y, x + 0.41f, y + 0.1f, Palette.Panel, Palette.Text, 25); }
-            View.Button(overlay, "Imagination comparisons", "预演与实际对照", ShowImaginationComparison, 0.07f, 0.205f, 0.93f, 0.26f, Palette.Deep, Palette.Gold, 28);
-            View.Button(overlay, "Behavior trends", "近期行为模式", ShowMe, 0.07f, 0.125f, 0.49f, 0.2f, Palette.Deep, Palette.Gold, 26);
-            View.Button(overlay, "AI future self dialogue", "AI · 未来自己", ShowFutureSelfDialogue, 0.51f, 0.125f, 0.93f, 0.2f, Palette.Deep, Palette.Mint, 26);
-            if (CanPrepareMaster && session.UsesExpedition)
-                View.Button(overlay, "Choose life route", "人生路线 · 五种不同的选择空间", ShowLifeRoutes, 0.07f, 0.275f, 0.93f, 0.32f, Palette.Deep, Palette.Mint, 24);
+            executionFromBoard=false;
+            MasterPage("Horizon me hub","行动预演");
+            var last=archive.imaginationComparisons.LastOrDefault();
+            bool active=CanPrepareMaster;
+            string label=archive.imagination!=null?"继续上次预演":active?
+                (session.InExecutionMode?"预演「"+CardCatalog.FindById(session.Master.decision.cardId).Name+"」":"选一件今天想做的事"):
+                "预演一个困难";
+            View.Label(overlay,"Purpose",active?"先试想一次受挫，选好应对办法。回到今天亲自决定，看看实际发生了什么。":
+                "在这里练习遇到困难后怎么继续。回到人生推演，选定当天的行动就能对照结果。",
+                32,Paper,TextAnchor.MiddleLeft,.073f,.735f,.927f,.85f);
+            View.Button(overlay,"Master feature 0",label,ChooseRehearsal,.07f,.636f,.93f,.722f,Amber,Night,37);
+            View.Label(overlay,"Last rehearsal",last==null?"预演不消耗天数，也不会替你做决定。":Brief(last.goal+"  ·  "+last.difference,52),
+                28,Mist,TextAnchor.MiddleLeft,.074f,.534f,.926f,.628f).supportRichText=false;
+            if(last!=null) View.Button(overlay,"Imagination comparisons","对照预演和实际选择",ShowImaginationComparison,.07f,.461f,.93f,.53f,Slate,Palette.Mint,30);
+            else if(active) View.Button(overlay,"Master feature 1","准备今天的行动",ShowExecution,.07f,.461f,.93f,.53f,Slate,Palette.Mint,30);
+            View.Label(overlay,"Review choices","从推演回到生活",28,Amber,TextAnchor.MiddleLeft,.072f,.384f,.926f,.448f);
+            View.Button(overlay,"Master feature 4","查看选择的影响",ShowOrbit,.07f,.302f,.488f,.38f,Slate,Paper,29);
+            View.Button(overlay,"Master feature 5","接一个现实任务",ShowReality,.512f,.302f,.93f,.38f,Slate,Paper,29);
+            if(active && session.UsesExpedition)
+                View.Button(overlay,"Choose life route","改变这次推演的方向",ShowLifeRoutes,.07f,.214f,.93f,.285f,Slate,Paper,29);
+            View.Button(overlay,"More tools","更多推演工具",ShowLifeTools,.07f,.123f,.93f,.194f,Palette.Deep,Mist,28);
+        }
+
+        private void ShowLifeTools()
+        {
+            MasterPage("Life tools","推演工具",ShowMasterHub);
+            float y=.823f;
+            void Row(string id,string label,Action open)
+            {
+                View.Button(overlay,id,label,open,.072f,y-.08f,.928f,y,Slate,Paper,30);
+                y-=.101f;
+            }
+            if(CanPrepareMaster) Row("Master feature 1","给行动设置提示",ShowExecution);
+            if(CanPrepareMaster) Row("Master feature 2","看看自己为什么犹豫",ShowCouncil);
+            Row("Master feature 3","练习应对困难的方法",ShowForge);
+            Row("Behavior trends","回顾最近的选择",ShowMe);
+            Row("Master feature 7","切换玩法与平行比较",ShowModes);
+            Row("AI future self dialogue","和未来的自己对话",ShowFutureSelfDialogue);
+        }
+
+        private void ChooseRehearsal()
+        {
+            if(archive.imagination!=null) { ShowImagineSetup();return; }
+            archive.playGuide.imagineFromBoard=false;
+            imagineTargetCardId=null;
+            if(!CanPrepareMaster)
+            {
+                imagineGoal=Goals.Selected?.Next?.task.title??"参加一次面试";
+                ShowImagineSetup();
+                return;
+            }
+            if(session.InExecutionMode)
+            {
+                imagineTargetCardId=session.Master.decision.cardId;
+                imagineGoal=CardCatalog.FindById(imagineTargetCardId).Name;
+                ShowImagineSetup();
+                return;
+            }
+            MasterPage("Pick rehearsal","想先试哪一步？",ShowMasterHub);
+            View.Label(overlay,"Guidance","选定后可以预演一次挫折。今天真正做什么，仍由你决定。",31,Mist,TextAnchor.MiddleLeft,.073f,.703f,.92f,.84f);
+            float y=.67f;
+            foreach(var choice in session.Hand)
+            {
+                var card=choice;
+                View.Button(overlay,"Rehearse "+card.Id,card.Name,()=>PrepareCardImagination(card),
+                    .07f,y-.087f,.93f,y,Slate,Paper,34);
+                y-=.105f;
+            }
         }
         private void ShowExecution()
         {
@@ -178,27 +233,26 @@ namespace Horizon
         }
         private void ShowImagineSetup()
         {
-            MasterPage("Imagine setup", "先练一次失败后的下一步", ReturnFromImagination);
+            MasterPage("Imagine setup", "困难出现时，我能做什么？", ReturnFromImagination);
             if (archive.imagination != null)
             {
-                View.Label(overlay, "Saved imagination", archive.imagination.goal + "\n\n你的预演停在这里：" + archive.imagination.phase, 33, Palette.Text, TextAnchor.MiddleCenter, 0.1f, 0.4f, 0.9f, 0.76f);
-                View.Button(overlay, "Resume imagination", "继续这条想象时间线", ShowImagineRun, 0.075f, 0.22f, 0.925f, 0.3f, Palette.Mint, Palette.Ink, 29); return;
+                View.Label(overlay, "Saved imagination", archive.imagination.goal + "\n\n"+Brief(archive.imagination.timeline.LastOrDefault()?.text,75), 33, Palette.Text, TextAnchor.MiddleCenter, 0.1f, 0.4f, 0.9f, 0.76f);
+                View.Button(overlay, "Resume imagination", "接着预演", ShowImagineRun, 0.075f, 0.22f, 0.925f, 0.3f, Palette.Mint, Palette.Ink, 29); return;
             }
-            View.Label(overlay, "Imagine prompt", "选择一个重要目标。短暂看见胜利，然后提前经历过程、挫折与重新开始。", 30, Palette.Text, TextAnchor.UpperLeft, 0.075f, 0.7f, 0.925f, 0.84f);
+            View.Label(overlay, "Imagine prompt", "写下想做到的事，再选一次或多次困难。预演中可以尝试求助、休整或换一种做法。", 30, Palette.Text, TextAnchor.UpperLeft, 0.075f, 0.7f, 0.925f, 0.84f);
             MasterInput("Imagine goal", imagineGoal, value => imagineGoal = value, 0.615f);
-            string[] labels = { "普通 · 1 次挫折", "挑战 · 3 次挫折", "困难 · 4 次挫折" };
+            string[] labels = { "先试一次", "三次困难", "四次困难" };
             for (int i = 0; i < 3; i++) { int difficulty = i + 1; float y = 0.425f - i * 0.078f;
                 View.Button(overlay, "Imagine difficulty " + difficulty, labels[i] + (imagineDifficulty == difficulty && imagineFailures == 0 ? " · 已选" : ""), () => { imagineDifficulty = difficulty; imagineFailures = 0; ShowImagineSetup(); },
                     0.075f, y, 0.925f, y + 0.07f, Palette.Panel, imagineDifficulty == difficulty ? Palette.Mint : Palette.Text, 28); }
             View.Button(overlay, "Imagine two failures", "两次困难与恢复" + (imagineFailures == 2 ? " · 已选" : ""), () => { imagineDifficulty = 2; imagineFailures = 2; ShowImagineSetup(); },
                 0.075f, 0.207f, 0.925f, 0.261f, Palette.Panel, imagineFailures == 2 ? Palette.Mint : Palette.Text, 26);
-            if (CanPrepareMaster && !archive.playGuide.imagineFromBoard)
-            { CardSpec target = session.Hand.FirstOrDefault(c => c.Id == imagineTargetCardId) ?? session.Hand[1]; imagineTargetCardId = target.Id;
-                View.Label(overlay, "Imagination actual target", "实际路径将对照今天的「" + target.Name + "」", 24, Palette.Gold, TextAnchor.MiddleLeft, 0.075f, 0.558f, 0.925f, 0.608f); }
-            View.Button(overlay, "Start imagination", "开始预演 · 先看见抵达", () => {
+            string cardId=archive.playGuide.imagineFromBoard?archive.playGuide.preparedCardId:imagineTargetCardId;
+            CardSpec target=CanPrepareMaster && cardId!=null?session.Hand.FirstOrDefault(c=>c.Id==cardId):null;
+            View.Label(overlay,"Imagination actual target",target!=null?"将与今天的「"+target.Name+"」对照":"独立预演  ·  不替你选择今天的行动",26,Amber,TextAnchor.MiddleLeft,.075f,.558f,.925f,.608f);
+            View.Button(overlay, "Start imagination", "开始预演", () => {
                 if (string.IsNullOrWhiteSpace(imagineGoal)) return;
-                string goalId = archive.playGuide.imagineFromBoard && archive.playGuide.preparedRun == session?.RunNumber && archive.playGuide.preparedDay == session?.Day ?
-                    archive.playGuide.preparedCardId : imagineTargetCardId ?? imagineGoal.Trim().ToLowerInvariant();
+                string goalId=target?.Id??("rehearsal:"+Guid.NewGuid().ToString("N"));
                 var previous = archive.imaginationComparisons.LastOrDefault(c => c.goal == imagineGoal && (c.actionObserved && !c.actionMatched || c.recoveryObserved && !c.recoveryMatched));
                 archive.imagination = ImaginationEngine.Begin(Guid.NewGuid().ToString("N"), goalId ?? imagineGoal.Trim().ToLowerInvariant(), imagineGoal, imagineDifficulty, session?.UsesExpedition == true ? 2 : 1, imagineFailures, AIText.Bound((previous?.difference ?? "") + imaginePersonalSituation, 300));
                 Save(); ShowImagineRun();
@@ -209,12 +263,12 @@ namespace Horizon
         private void ShowImagineRun()
         {
             ImagineRun run = archive.imagination; if (run == null) { ShowImagineSetup(); return; }
-            MasterPage("Imagination run", run.phase == ImaginePhase.VictoryAnchor ? "看见抵达 · VICTORY ANCHOR" : run.phase == ImaginePhase.Recover ? "失败之后 · 选择恢复" : run.phase == ImaginePhase.Retry ? "再次开始 · FAIL & AGAIN" : "走过过程 · BUILD THE PATH", ReturnFromImagination);
+            MasterPage("Imagination run", run.phase == ImaginePhase.VictoryAnchor ? "想象已经抵达" : run.phase == ImaginePhase.Recover ? "失败之后 · 选择恢复" : run.phase == ImaginePhase.Retry ? "再试一次" : run.phase==ImaginePhase.Complete?"把办法带回今天":"把想象变成一步行动", ReturnFromImagination);
             var art = View.Rect(overlay, "Imagine spectacle", 0.075f, 0.42f, 0.925f, 0.8f).gameObject.AddComponent<MasterSpectacleGraphic>();
             art.Kind = run.phase == ImaginePhase.VictoryAnchor ? DomainEventKind.VictoryAnchor : DomainEventKind.Comeback; art.color = Palette.Mint; art.raycastTarget = false;
             View.Label(overlay, "Imagine goal title", run.goal, 33, Palette.Gold, TextAnchor.MiddleCenter, 0.075f, 0.77f, 0.925f, 0.86f);
             View.Label(overlay, "Imagine beat", run.timeline.Last().text, 36, Palette.Text, TextAnchor.MiddleCenter, 0.1f, 0.43f, 0.9f, 0.71f);
-            View.Label(overlay, "Imagine resilience", "挫折 " + run.failures + "/" + run.RequiredFailures + "  ·  RECOVERY " + run.recovered + "  ·  ×" + run.multiplier, 26, Palette.Muted, TextAnchor.MiddleCenter, 0.075f, 0.345f, 0.925f, 0.415f);
+            View.Label(overlay, "Imagine resilience", "挫折 " + run.failures + "/" + run.RequiredFailures + "  ·  已应对 " + run.recovered + " 次", 26, Palette.Muted, TextAnchor.MiddleCenter, 0.075f, 0.345f, 0.925f, 0.415f);
             if (run.pathVersion >= 2)
                 View.Label(overlay, "Imagine resources", "预演中的状态 · 精力 " + run.energy + " / 专注 " + run.focus + " / 支援 " + run.support,
                     24, Palette.Mint, TextAnchor.MiddleCenter, 0.075f, 0.405f, 0.925f, 0.443f);
@@ -232,12 +286,13 @@ namespace Horizon
                         0.075f, y, 0.925f, y + 0.072f, Palette.Panel, Palette.Mint, 31); }
             }
             else if (run.phase == ImaginePhase.Complete)
-                View.Button(overlay, "Keep future memory", "留下 FUTURE MEMORY", () => {
+                View.Button(overlay, "Keep future memory", "记住这个办法，回到今天", () => {
                     if (CanPrepareMaster)
                     {
                         session.AttachImagination(run);
-                        string cardId = archive.playGuide.imagineFromBoard && archive.playGuide.preparedRun == session.RunNumber && archive.playGuide.preparedDay == session.Day ? archive.playGuide.preparedCardId : imagineTargetCardId;
-                        archive.TrackImagination(run, session, cardId);
+                        bool sameDay=!archive.playGuide.imagineFromBoard ||
+                            (archive.playGuide.preparedRun==session.RunNumber && archive.playGuide.preparedDay==session.Day);
+                        if(sameDay && session.Hand.Any(c=>c.Id==run.goalId)) archive.TrackImagination(run,session,run.goalId);
                     }
                     archive.KeepImagination(run); archive.imagination = null; PersistMasterAction(); ReturnFromImagination();
                 }, 0.075f, 0.15f, 0.925f, 0.235f, Palette.Mint, Palette.Ink, 28);

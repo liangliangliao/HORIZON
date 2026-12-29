@@ -40,6 +40,18 @@ namespace Horizon.Game
         // not unexpectedly play a second film after an upgrade.
         public bool showDraw;
         public int drawsSeen;
+        public bool SkipMuted(PlayerPreferences preferences)
+        {
+            int initial=drawsSeen;
+            while(drawsSeen<DrawCount)
+            {
+                var phase=drawsSeen==beats.Count?GoalReveal.Finale:
+                    kind==FeedbackKind.Echoes?GoalReveal.Echo:GoalReveal.Immediate;
+                if(!preferences.reducedMotion && preferences.AutoDraw(phase)) break;
+                drawsSeen++;
+            }
+            return initial!=drawsSeen;
+        }
         public int DrawCount => !showDraw || beats == null ? 0 :
             beats.Count + (kind == FeedbackKind.Deadline ? 1 : 0);
     }

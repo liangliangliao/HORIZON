@@ -39,10 +39,23 @@ namespace Horizon
         private JourneyGraphic journey;
         private GameObject reviseAimButton;
 
+        private void FitValley()
+        {
+            // Extend the decorative sky under top and side insets. The
+            // character and the labels remain inside the safe content area.
+            var a=root.anchorMin;
+            var span=root.anchorMax-a;
+            valley.anchorMin=new Vector2(-a.x/span.x,.45f);
+            valley.anchorMax=new Vector2((1-a.x)/span.x,(1-a.y)/span.y);
+            valley.GetComponent<ValleyGraphic>().SafeFraction=.55f/(valley.anchorMax.y-.45f);
+            valley.GetComponent<ValleyGraphic>().SetVerticesDirty();
+        }
+
         private void DrawValley(Transform parent)
         {
             View.Fill(parent, "Night", Night, -1, -1, 2, 2);
             var sky = View.Rect(parent, "Beyond the valley", 0, 0.45f, 1, 1).gameObject.AddComponent<ValleyGraphic>();
+            valley=sky.rectTransform; FitValley();
             sky.Landscape = Resources.Load<Texture2D>("FutureValley");
             sky.color = archive.wallet.theme == 1 ? new Color(1, 0.87f, 0.72f) :
                 archive.wallet.theme == 2 ? new Color(0.86f, 0.83f, 1) : Color.white;
@@ -256,7 +269,7 @@ namespace Horizon
                 session.Aim == FutureAim.Unset || !session.Hand.Any(c => c.Id == card.Id)) return;
             bool available = session.CanPlay(card), rehearsal = session.CanPrepareImagination(card);
             bool prepare = CanPrepareMaster && available && (session.RunNumber > 1 || session.Day >= 3);
-            bool imagine = prepare && card.Kind == CardKind.Growth;
+            bool imagine = prepare;
             var page = overlay = View.Rect(root, "Consider action", 0, 0, 1, 1);
             View.Fill(page, "Shield", Color.clear, 0, 0, 1, 1, true);
             bool Open() => !busy && page != null && page.gameObject.activeInHierarchy && overlay == page;
@@ -334,7 +347,7 @@ namespace Horizon
         {
             float h = four ? 0.079f : 0.091f;
             View.Fill(root, "Menu line", Rule, 0.05f, h - 0.001f, 0.95f, h);
-            bool hub = session.UsesMasterRules && (session.RunNumber >= 2 || session.Day >= 3);
+            bool hub = session.UsesMasterRules;
             int count = (hub ? 4 : 3) + (IsPractice ? 0 : 1);
             void Menu(int i, string id, string title, Mark shape, Action go)
             {
@@ -344,7 +357,7 @@ namespace Horizon
             }
             Menu(0, "Future plans", "回声 " + PlayGuide.Scheduled(session).Count, Mark.Echo, () => { schedulePage = 0; ShowFutureSchedule(); });
             Menu(1, "Map", "时间地图", Mark.Map, () => ShowMap(true));
-            if (hub) Menu(2, "Master hub", "我与想象", Mark.Compass, ShowMasterHub);
+            if (hub) Menu(2, "Master hub", "行动预演", Mark.Compass, ShowMasterHub);
             if (!IsPractice) Menu(count - 2, "Goals", "目标行动", Mark.Feather, ShowGoals);
             Menu(count - 1, "How to play", "帮助", Mark.Help, ShowPlayOptions);
         }

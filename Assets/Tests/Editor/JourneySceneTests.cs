@@ -36,6 +36,24 @@ namespace Horizon.Tests
             return frame;
         }
 
+        [Test]
+        public void ContinuousWalkingLoopsAtTheSameLedgerPosition()
+        {
+            Frame At(float t,bool motion=true,int done=5)
+            {
+                var f=new Frame(); JourneyScene.DrawPlan(f,FutureAim.Connect,done,14,t,false,motion); return f;
+            }
+            var start=At(0);
+            var half=At(JourneyScene.StrideDuration*.24f);
+            Assert.That(half.body,Is.InRange(36,55));
+            Assert.AreNotEqual(start.body,half.body);
+            Assert.Less(Vector2.Distance(start.feet,half.feet),6f);
+            Assert.Less(Vector2.Distance(start.feet,At(JourneyScene.LoopDuration).feet),.001f);
+            Assert.Less(At(0,false).body,16);
+            Assert.Less(At(.33f,true,14).body,16);
+            Assert.That(Sample(FutureAim.Unset,JourneyBeat.Idle,.35f).body,Is.InRange(36,55));
+        }
+
         [TestCase(FutureAim.Create, 56)]
         [TestCase(FutureAim.Connect, 57)]
         [TestCase(FutureAim.Breathe, 58)]

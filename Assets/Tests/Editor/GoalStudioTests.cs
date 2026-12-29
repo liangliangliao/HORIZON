@@ -152,6 +152,43 @@ namespace Horizon.Tests
             yield return new ExitPlayMode();
         }
 
+        [UnityTest]
+        public IEnumerator FromRehearsalToEvidenceToNewPlanWithoutAutomaticFilms()
+        {
+            yield return new EnterPlayMode();
+            yield return null;
+            Setup();
+            Tap("Testing example"); Tap("Local plan"); Tap("Adopt plan");
+            Tap("Goal settings"); Tap("Toggle 5"); Tap("Toggle 6"); Tap("Close settings");
+            Assert.True(archive.preferences.skipImmediate && archive.preferences.skipEcho);
+            Tap("Rehearse today"); Tap("Example 0");
+            Type("Fallback","先试一个用例"); Tap("Save rehearsal");
+            var plan=archive.goals.Selected;
+            Assert.AreEqual(0,plan.Count);
+            Assert.True(plan.Next.Rehearsed);
+            Tap("Current action");Tap("Begin practice");Tap("Skip film");
+            Tap("Review Used");Type("Evidence","已走通一条用例");Tap("Record practice");
+            Assert.AreEqual(1,plan.Count);
+            Assert.AreEqual(GoalReveal.None,archive.goals.pending);
+            Assert.IsNull(Get<Action<float>>("goalTick"));
+            Assert.IsNull(GameObject.Find("Cinematic reveal"));
+            var story=Get<ArchiveStore>("saveStore").Load();
+            Assert.AreEqual(RehearsalReview.Used,story.goals.Selected.steps[0].review);
+            Assert.True(story.preferences.skipImmediate && story.preferences.skipEcho);
+            Tap("Reuse response");Tap("Save rehearsal");
+            Assert.AreEqual("先试一个用例",plan.Next.response);
+            Assert.False(plan.Next.started);
+            Tap("Plan map");Tap("Step 0");Tap("Replay action");
+            Assert.NotNull(Get<Action<float>>("goalTick"),"Manual playback is independent of automatic films.");
+            Tap("Settle goal");Tap("Settle goal");
+            Assert.AreEqual(1,plan.Count);
+            Assert.AreEqual(GoalReveal.None,archive.goals.pending);
+            Tap("Back goals");Tap("Step 1");Tap("Edit step");Tap("Select film");
+            Tap("More films");Tap("More films");Tap("Film release");Tap("Save step");
+            Assert.AreEqual("release",plan.Next.task.kind);
+            yield return new ExitPlayMode();
+        }
+
         // Use the runtime stage, overlay and clocks. Frames are sampled by elapsed
         // time so software rendering speed on the CI machine cannot change the cut.
         // Only this test renders hundreds of frames on the Linux software GPU.
@@ -181,6 +218,24 @@ namespace Horizon.Tests
             Directory.CreateDirectory(visuals);Directory.CreateDirectory(frames);
             yield return null;yield return null;
             int frame=0;
+            bool allDraws=Environment.GetEnvironmentVariable("HORIZON_CAPTURE_ALL_DRAWS")=="1";
+            // Exercise a small tablet and a phone with a simulated cut-out. Both
+            // cameras and the screen-space UI render into the same target.
+            IEnumerator Resize(int w,int h,bool cutout=false)
+            {
+                var old=output;
+                var oldPixels=pixels;
+                output=new RenderTexture(w,h,24); output.Create();
+                pixels=new Texture2D(w,h,TextureFormat.RGB24,false);
+                camera.targetTexture=world.BackgroundCamera.targetTexture=world.WorldCamera.targetTexture=output;
+                world.WorldCamera.aspect=(float)w/h;
+                root.anchorMin=cutout?new Vector2(.014f,.04f):Vector2.zero;
+                root.anchorMax=cutout?new Vector2(.986f,.94f):Vector2.one;
+                world.SetFilmArea(root.anchorMin,root.anchorMax);
+                old.Release(); Object.Destroy(oldPixels);Object.Destroy(old);
+                yield return null;
+                Canvas.ForceUpdateCanvases();
+            }
             // The software render may take several minutes. Keep the effects
             // on the game clock, including exactly 8,820 silent samples per cut.
             var soundtrack=new System.Collections.Generic.List<short>();
@@ -189,7 +244,7 @@ namespace Horizon.Tests
                 Canvas.ForceUpdateCanvases();
                 world.BackgroundCamera.Render();world.WorldCamera.Render();camera.Render();
                 var prev=RenderTexture.active; RenderTexture.active=output;
-                pixels.ReadPixels(new Rect(0,0,width,height),0,0);pixels.Apply();
+                pixels.ReadPixels(new Rect(0,0,output.width,output.height),0,0);pixels.Apply();
                 RenderTexture.active=prev;
                 return pixels.EncodeToPNG();
             }
@@ -223,6 +278,18 @@ namespace Horizon.Tests
                     if(k%12==0)yield return null;
                 }
             }
+            // Keep all five draw clocks, keyframes and audio assertions in CI.
+            // Recording every duplicate movie at software-GPU speed is optional.
+            void CheckTrack(RevealReceipt draw,Action<float> tick)
+            {
+                var pcm=world.CaptureDrawSound(RevealSoundtrack.SampleAt(draw.FilmDuration));
+                int hit=RevealSoundtrack.SampleAt(draw.Impact);
+                Assert.True(pcm.Take(hit-8820).Any(s=>Mathf.Abs(s)>.02f));
+                Assert.True(pcm.Skip(hit-8820).Take(8820).All(s=>s==0));
+                Assert.True(pcm.Skip(hit).Any(s=>Mathf.Abs(s)>.02f));
+                int frames=Mathf.CeilToInt(draw.FilmDuration*fps);
+                for(int i=1;i<frames;i++) tick(1f/fps);
+            }
             void DrawStills(string id,RevealReceipt draw,Action<float> tick)
             {
                 float third=RevealRhythm.At(2,draw.Echo);
@@ -236,20 +303,60 @@ namespace Horizon.Tests
             }
             try
             {
-                Still("start");Tap("Accounting example");Tap("Local plan");Still("accounting");Tap("Adopt plan");
+                Still("start");Call("ShowIntro");Still("intro");Call("ShowGoals");
+                Tap("Goal settings"); Still("settings"); Tap("Close settings"); Call("ShowGoals");
+                Tap("Accounting example");Tap("Local plan");Still("accounting");Tap("Adopt plan");
                 Tap("New goal");Type("Goal title","从零基础到独立胜任软件测试工程师");Type("Situation","零基础，每周 6 小时");
                 Still("prompt");Tap("Local plan");Still("map");Tap("Adopt plan");
                 Tap("All goals");Still("goals");Tap("Select goal 1");Still("today");Tap("Current action");Still("step");
                 var bank=GoalFilms.Read(GoalPlanTests.Asset("Films"));
+                Tap("Rehearse step");Tap("Example 1");Still("rehearse");
+                Tap("Save rehearsal");Tap("Begin practice");Tap("Skip film");Tap("Review Changed");
+                Type("Evidence","先走通新建和删除。完成状态没有保存，已写下复现步骤。");
+                Still("record");
+                archive.preferences.skipImmediate=archive.preferences.skipEcho=true;
+                Tap("Record practice");Still("review");
+                Tap("Review done");
+                // Start a fresh draft for the independent all-steps recording below.
+                var selected=archive.goals.Selected;
+                var replacement=GoalPlanTests.Example("Testing");replacement.title=selected.title;
+                archive.goals.plans[archive.goals.plans.IndexOf(selected)]=replacement;
+                archive.goals.current=replacement.id;
+                archive.preferences.skipImmediate=archive.preferences.skipEcho=false;
+                foreach(var size in new[]{(360,800,true),(480,640,false)})
+                {
+                    yield return Resize(size.Item1,size.Item2,size.Item3);
+                    string suffix=size.Item3?"-tall":"-tablet";
+                    Call("ShowGoals");Still("home"+suffix);
+                    Tap("Goal settings"); Still("settings"+suffix); Tap("Close settings");
+                    Call("PlayGoalFilm",bank.Find("serve"),"为社区做一次具体的事",(Action)(()=>{}));
+                    var advance=Get<Action<float>>("goalTick");Set("goalTick",null);
+                    advance(3.7f); Still("action"+suffix);
+                    Assert.AreEqual(new Rect(0,0,1,1),world.WorldCamera.rect);
+                    var trial=GoalPlanTests.Example("Testing");
+                    trial.steps[0].evidence="完成了尝试";trial.steps[0].finished="2026-01-01";
+                    Call("PlayGoalReveal",trial,0,GoalReveal.Immediate,true,(Action)(()=>{}));
+                    advance=Get<Action<float>>("goalTick");Set("goalTick",null);
+                    advance(7.02f);Still("draw"+suffix);
+                    advance(3.25f);Still("prize"+suffix);
+                }
+                yield return Resize(width,height);
                 var examples=archive.goals.Selected.steps.Concat(GoalPlanTests.Example("Accounting").steps)
                     .Select(step=>step.task).ToArray();
+                var topics=new System.Collections.Generic.Dictionary<string,string>{
+                    ["begin"]="从一个功能开始",["courage"]="向评审小组讲解自己的方案",["author"]="为这次创作定下验收标准",
+                    ["control"]="为可能变动的报名时间准备备选方案",["release"]="给同伴自主选择任务的机会",
+                    ["repair"]="修复并复测一个实际缺陷",["teach"]="教会新人复现一个问题",
+                    ["serve"]="为社区做一次具体的事",["renew"]="从上次的作品开始下一轮尝试",
+                    ["boundary"]="拒绝额外任务，保护一次专注时间"
+                };
                 foreach(var film in bank.scenes)
                 {
-                    string title=examples.FirstOrDefault(task=>task.kind==film.id)?.title ??
+                    string title=topics.TryGetValue(film.id,out string topic)?topic:examples.FirstOrDefault(task=>task.kind==film.id)?.title ??
                         (film.id=="care"?"陪家人走一段路":film.id=="recover"?"停下来做一次呼吸练习":"每天走完一公里");
                     Call("PlayGoalFilm",film,title,(Action)(()=>{}));
                     var tick=Get<Action<float>>("goalTick");Set("goalTick",null);
-                    if(film.id=="project" || film.id=="practice" || film.id=="cooperate")
+                    if(film.id=="project" || film.id=="practice" || film.id=="cooperate" || topics.ContainsKey(film.id))
                         yield return Movie(film.duration,tick);
                     Call("PlayGoalFilm",film,title,(Action)(()=>{}));
                     tick=Get<Action<float>>("goalTick");Set("goalTick",null);
@@ -277,7 +384,8 @@ namespace Horizon.Tests
                     DrawStills(phase.ToString(),receipt,tick);
                     Call("PlayGoalReveal",plan,receipt.Index,phase,true,(Action)(()=>{}));
                     tick=Get<Action<float>>("goalTick");Set("goalTick",null);
-                    yield return Movie(receipt.FilmDuration,tick,true);
+                    if(phase!=GoalReveal.Echo || allDraws) yield return Movie(receipt.FilmDuration,tick,true);
+                    else CheckTrack(receipt,tick);
                     Assert.AreEqual(GoalReveal.None,archive.goals.pending);
                     yield return null;
                 }
@@ -294,7 +402,8 @@ namespace Horizon.Tests
                     if(draw.Echo) Assert.NotNull(GameObject.Find("ArchiveReader").GetComponentInChildren<MeshRenderer>());
                     Call("PlayDraw",draw,false,"","",(Action)(()=>{}));
                     tick=Get<Action<float>>("goalTick");Set("goalTick",null);
-                    yield return Movie(draw.FilmDuration,tick,true);
+                    if(allDraws) yield return Movie(draw.FilmDuration,tick,true);
+                    else CheckTrack(draw,tick);
                 }
 
                 Call("ShowGoals");Tap("All goals");Tap("Select goal 0");
@@ -319,7 +428,7 @@ namespace Horizon.Tests
                         walker.SetVerticesDirty();
                     }
                     Advance(0);
-                    yield return Movie(1.4f,Advance);
+                    yield return Movie(i==7?5.2f:1.4f,Advance);
                 }
                 string audioPath=Path.Combine(visuals,"GoalEffects.pcm");
                 using(var audio=new BinaryWriter(File.Create(audioPath)))
@@ -340,6 +449,7 @@ namespace Horizon.Tests
             finally
             {
                 camera.targetTexture=world.WorldCamera.targetTexture=world.BackgroundCamera.targetTexture=null;
+                world.WorldCamera.ResetAspect();Call("ApplySafeArea");
                 canvas.renderMode=RenderMode.ScreenSpaceOverlay;canvas.worldCamera=null;
                 output.Release(); Object.Destroy(pixels);Object.Destroy(output);Object.Destroy(camera.gameObject);
                 Call("ShowGoals");

@@ -291,6 +291,7 @@ namespace Horizon.UI
             WorldCamera.fieldOfView=lens;
             WorldCamera.transform.position=echoTrace.TransformPoint(camera);
             WorldCamera.transform.LookAt(echoTrace.TransformPoint(look));
+            FitDrawFrame(age,prize,focus);
             float spread=Smooth(0,.85f,age);
             Vector3 worldSeat=echoTrace.TransformPoint(Vector3.Lerp(echoChargeOrigin,EchoArrival,Smooth(.10f,1.12f,age)));
             SampleScenicEnergy(energy,worldSeat,1.101f,age<0?GatherTint:EchoGold,

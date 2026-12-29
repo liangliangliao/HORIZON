@@ -92,26 +92,23 @@ namespace Horizon
         private void BeginBoardImagination()
         {
             if (!CanPrepareMaster) return;
-            CardSpec card = session.InExecutionMode ? CardCatalog.FindById(session.Master.decision.cardId) : session.Hand[1];
-            PrepareCardImagination(card);
+            ChooseRehearsal();
         }
 
         private void PrepareCardImagination(CardSpec card)
         {
             if (!CanPrepareMaster) return;
+            if(archive.imagination!=null) { ShowImagineSetup();return; }
             archive.playGuide.imagineFromBoard = true;
-            if (archive.imagination == null)
-            {
-                archive.playGuide.preparedCardId = card.Id;
-                archive.playGuide.preparedRun = session.RunNumber; archive.playGuide.preparedDay = session.Day;
-                imagineGoal = card.Name; imagineDifficulty = 1;
-            }
+            archive.playGuide.preparedCardId = card.Id;
+            archive.playGuide.preparedRun=session.RunNumber; archive.playGuide.preparedDay=session.Day;
+            imagineGoal=card.Name; imagineDifficulty=1; imagineFailures=0; imaginePersonalSituation="";
             Save(); ShowImagineSetup();
         }
 
         private void ReturnFromImagination()
         {
-            if (!archive.playGuide.imagineFromBoard) { ShowMasterHub(); return; }
+            if (!archive.playGuide.imagineFromBoard || session==null) { ShowMasterHub(); return; }
             string cardId = archive.playGuide.preparedRun == session.RunNumber && archive.playGuide.preparedDay == session.Day ? archive.playGuide.preparedCardId : null;
             if (archive.imagination == null)
             { archive.playGuide.imagineFromBoard = false; archive.playGuide.preparedCardId = null; Save(); }

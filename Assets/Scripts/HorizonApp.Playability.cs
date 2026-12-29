@@ -60,7 +60,7 @@ namespace Horizon
             MasterPage("Imagination comparison", "预演与实际 · 从哪里分开", ShowMasterHub);
             if (comparison == null)
             {
-                View.Label(overlay, "No comparison", "点开一项成长行动，完成一次预演。\n选择之后，这里会出现对应的实际路径。", 36, Palette.Text,
+                View.Label(overlay, "No comparison", "在行动预演中选定今天的一步。\n作出选择后，回来看看实际路径。", 36, Palette.Text,
                     TextAnchor.MiddleCenter, 0.08f, 0.4f, 0.92f, 0.75f); return;
             }
             View.Label(overlay, "Comparison goal", comparison.goal + " · 第 " + comparison.run + " 条人生", 34, Palette.Gold,
@@ -81,10 +81,13 @@ namespace Horizon
                 View.Label(overlay, "Imagined step " + i, imagined[i], 29, Palette.Gold, TextAnchor.MiddleLeft, 0.105f, y, 0.48f, y + 0.102f);
                 View.Label(overlay, "Actual step " + i, actual[i], 29, Palette.Mint, TextAnchor.MiddleLeft, 0.535f, y, 0.895f, y + 0.102f);
             }
-            Text divergence = View.Label(overlay, "Divergence evidence", comparison.difference, 34, Palette.Text, TextAnchor.UpperLeft, 0.075f, 0.195f, 0.925f, 0.34f);
-            divergence.resizeTextForBestFit = false;
-            View.Label(overlay, "Calibration scope", comparison.realityObserved ? "现实路径 · " + comparison.realityAction + "\n" + comparison.realityAt : "对照保留为近期经验；现实行动需在现实桥梁亲自确认。", 25, Palette.Muted,
-                TextAnchor.MiddleLeft, 0.075f, 0.115f, 0.925f, 0.185f);
+            View.Label(overlay,"Divergence evidence",comparison.difference,29,Paper,TextAnchor.MiddleLeft,.075f,.215f,.925f,.335f).supportRichText=false;
+            View.Label(overlay,"Calibration scope",comparison.realityObserved?"实践记录  ·  "+Brief(comparison.realityAction,24):"推演不会计入现实目标的进度。",24,Mist,
+                TextAnchor.MiddleLeft,.075f,.177f,.925f,.213f).supportRichText=false;
+            if(!IsPractice) View.Button(overlay,"Make it a goal","把这件事定为现实目标",()=>{
+                CloseMasterPage(); PersistLiveLife();
+                NewGoal(Brief(comparison.goal,100),"预演中，遇到困难时我选择"+recovery+"。");
+            },.075f,.108f,.925f,.17f,Slate,Amber,30);
             View.RefreshText(overlay);
         }
     }

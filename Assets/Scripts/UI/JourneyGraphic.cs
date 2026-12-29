@@ -98,10 +98,10 @@ namespace Horizon.UI
             else if (advancing)
             {
                 elapsed += dt;
-                if (elapsed >= JourneyScene.StepDuration + JourneyScene.ArrivalDuration) advancing = false;
+                if (elapsed >= JourneyScene.StepDuration + JourneyScene.ArrivalDuration) { advancing = false; elapsed=0; }
             }
             else if (beat == JourneyBeat.Idle)
-                elapsed = (elapsed + dt) % JourneyScene.IdleDuration;
+                elapsed = (elapsed + dt) % JourneyScene.LoopDuration;
             else if (beat == JourneyBeat.Cast)
             {
                 elapsed += dt;
@@ -109,7 +109,7 @@ namespace Horizon.UI
             }
             else elapsed = Mathf.Min(JourneyScene.CrossDuration, elapsed + dt);
 
-            int tick = (int)(elapsed * (beat == JourneyBeat.Idle && !advancing ? 10 : 60));
+            int tick = (int)(elapsed * (beat == JourneyBeat.Idle && !advancing ? 24 : 60));
             if (tick == lastTick) return;
             lastTick = tick;
             SetVerticesDirty();
@@ -120,11 +120,13 @@ namespace Horizon.UI
             helper.Clear();
             if (atlas == null) return;
             Rect r = rectTransform.rect;
-            scale = Mathf.Max(r.width, r.height) / 1000;
-            offset = r.center + new Vector2(-500, 500) * scale;
+            // Fit the path, including both destinations. Keep the rock under the
+            // boots at the same height as the UV anchor in ValleyGraphic.
+            scale = Mathf.Min(r.height, r.width/.79f) / 1000;
+            offset = new Vector2(r.center.x-500*scale,r.yMin+r.height*ValleyGraphic.Ledge+805*scale);
             mesh = helper;
-            if (total > 0) JourneyScene.DrawPlan(this, aim, completed, total, elapsed, advancing);
-            else JourneyScene.Draw(this, aim, beat, elapsed);
+            if (total > 0) JourneyScene.DrawPlan(this, aim, completed, total, elapsed, advancing,!reduced);
+            else JourneyScene.Draw(this, aim, beat, elapsed,!reduced);
             mesh = null;
         }
 

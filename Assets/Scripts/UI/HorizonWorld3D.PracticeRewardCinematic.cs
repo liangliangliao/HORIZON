@@ -146,6 +146,7 @@ namespace Horizon.UI
             WorldCamera.fieldOfView=lens;
             WorldCamera.transform.position=camera;
             WorldCamera.transform.LookAt(look);
+            FitDrawFrame(age,detail,-1);
 
             Vector3 seam=revealSubject.Root.localPosition+new Vector3(0,.31f,-.10f);
             if(!reduced) seam=Vector3.Lerp(seam,actionTable.InverseTransformPoint(mark),CloseUp(age));

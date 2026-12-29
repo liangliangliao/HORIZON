@@ -18,6 +18,8 @@ namespace Horizon.UI
         public const float Lift = 0.29f, CastDuration = 1.32f;
         public const float Brace = 0.24f, CrossDuration = 1.68f;
         public const float IdleDuration = 1.6f;
+        // Five full strides and three breathing cycles share a loop boundary.
+        public const float StrideDuration = .96f, LoopDuration = 4.8f;
         public const float StepDuration = .74f, ArrivalDuration = .44f;
         private const float Landing = 1.30f;
         private const int Silhouette = 59, Line = 60, Glow = 61, Star = 62, Disc = 63;
@@ -226,7 +228,28 @@ namespace Horizon.UI
 
             // A goal has a single destination. A new record moves the planted
             // boot one interval. Reopening the plan samples its exact endpoint.
-            public void Plan(float completed, int total, float t, float walk)
+            // A moving ground plane and alternating footprints convey the passing
+            // distance. Only a ledger entry moves the anchor along Path().
+            private int Pace(V ground, float scale, float t, ref V feet)
+            {
+                float cycles=t/StrideDuration;
+                float phase=cycles%1;
+                float swing=Sin(phase*6.283185f);
+                feet.X+=scale*side*2.4f*swing;
+                feet.Y-=scale*5.2f*swing*swing;
+                for(int i=0;i<6;i++)
+                {
+                    float age=(cycles*2+i)%6;
+                    float u=age/6, depth=1+u*.55f;
+                    V trail=ground+new V((i%2==0?11:-11)*depth-59*side*u,3+64*u)*scale;
+                    float a=(1-Ease(u))*.8f*Ease(age*3);
+                    Sprite(Glow,trail,37*depth*scale,15*depth*scale,light,a*.75f);
+                    Sprite(Disc,trail,10*depth*scale,4*depth*scale,Sun,a,-side*.31f);
+                }
+                return 36+(int)(phase*20)%20;
+            }
+
+            public void Plan(float completed, int total, float t, float walk,bool pace)
             {
                 float stride = Ease(walk);
                 float run = Limit((completed - 1 + stride) / total);
@@ -260,6 +283,7 @@ namespace Horizon.UI
                     float a = walk * 2 % 1;
                     feet.Y -= 4 * a * (1 - a) * 8 * scale;
                 }
+                else if (pace && run < 1 && walk>=2) frame=Pace(ground,scale,t,ref feet);
                 else Burst(ground - new V(0, 46 * scale), (walk - 1) * StepDuration / ArrivalDuration,
                     run == 1 ? 123 : 63);
                 Sprite(Glow, ground, 162 * scale, 28 * scale, 0x080716, .89f);
@@ -268,7 +292,7 @@ namespace Horizon.UI
                 Traveller(frame, feet, scale);
             }
 
-            public void Draw(JourneyBeat beat, float t, bool showTarget)
+            public void Draw(JourneyBeat beat, float t, bool showTarget,bool pace)
             {
                 bool casting = beat == JourneyBeat.Cast, walking = beat == JourneyBeat.Cross || beat == JourneyBeat.Turn;
                 float run = walking ? Limit((t - Brace) / (Landing - Brace)) : 0;
@@ -281,6 +305,7 @@ namespace Horizon.UI
                 int frame = (int)(t * 10) % 16;
                 V at = Origin;
                 float scale = 1;
+                if (beat==JourneyBeat.Idle && pace) frame=Pace(Origin,1,t,ref at);
                 if (casting)
                 {
                     float reach = Ease(t / Lift) * (1 - Ease((t - 0.48f) / 0.41f));
@@ -321,17 +346,17 @@ namespace Horizon.UI
         }
 
         public static void DrawPlan(IJourneySurface target, FutureAim aim, int completed, int total,
-            float seconds, bool advance)
+            float seconds, bool advance, bool pace=true)
         {
             if (total < 1 || completed < 0 || completed > total) throw new ArgumentOutOfRangeException();
             float t = Math.Max(0, seconds);
             new Paint(target, aim, false).Plan(completed, total, t,
-                advance && completed > 0 ? t / StepDuration : 2);
+                advance && completed > 0 ? t / StepDuration : 2,pace);
         }
 
-        public static void Draw(IJourneySurface target, FutureAim aim, JourneyBeat beat, float seconds)
+        public static void Draw(IJourneySurface target, FutureAim aim, JourneyBeat beat, float seconds,bool pace=true)
         {
-            new Paint(target, aim, beat == JourneyBeat.Turn).Draw(beat, Math.Max(0, seconds), aim != FutureAim.Unset);
+            new Paint(target, aim, beat == JourneyBeat.Turn).Draw(beat, Math.Max(0, seconds), aim != FutureAim.Unset,pace);
         }
     }
 }

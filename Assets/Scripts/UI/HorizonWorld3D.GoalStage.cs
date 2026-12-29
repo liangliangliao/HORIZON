@@ -34,6 +34,7 @@ namespace Horizon.UI
             if (goalArt != null) goalArt.gameObject.SetActive(false);
             goalArt=null;
             goalClip=null;
+            performance=null;
         }
 
         public void EndGoalStage()
@@ -43,6 +44,9 @@ namespace Horizon.UI
             goalStage.gameObject.SetActive(false);
             Dispose(goalStage.gameObject);
             goalStage=goalSet=null;
+            subjectMeshes=null;
+            itemMeshes=null;
+            actionMeshes=null;
             if(drawPlaying)
             {
                 drawPlaying=false;
@@ -105,10 +109,15 @@ namespace Horizon.UI
 
         private void AimGoalCamera(Vector3 look,float width,float azimuth,float height)
         {
-            float aspect=Mathf.Clamp(WorldCamera.aspect,.32f,.80f);
-            float distance=width/(2*aspect*Mathf.Tan(WorldCamera.fieldOfView*.5f*Mathf.Deg2Rad));
-            cameraLook=goalStage.TransformPoint(look);
-            cameraPosition=cameraLook+Quaternion.Euler(height,azimuth,0)*Vector3.back*distance;
+            float f=Mathf.Tan(WorldCamera.fieldOfView*.5f*Mathf.Deg2Rad);
+            float aspect=Mathf.Max(.1f,WorldCamera.aspect);
+            // Compose within the space BETWEEN the title and the subtitles.
+            // Vertical clearance becomes the limiting dimension on a tablet.
+            float distance=Mathf.Max(width/(aspect*filmArea.width),3.58f/(.513f*filmArea.height))/(2*f);
+            var rotation=Quaternion.Euler(height,azimuth,0);
+            var centre=FilmPoint(.5f,.5665f)-new Vector2(.5f,.5f);
+            cameraLook=goalStage.TransformPoint(look)-rotation*P(centre.x*aspect,centre.y)*(2*f*distance);
+            cameraPosition=cameraLook+rotation*Vector3.back*distance;
             SnapCamera();
         }
 
@@ -164,7 +173,7 @@ namespace Horizon.UI
         {
             BeginGoalStage();
             sceneId=film.id;
-            if (TryGoalArt(film)) { SampleGoalFilm(0); return; }
+            if (TryGoalArt(film)) { PrepareActionFrame(); SampleGoalFilm(0); return; }
             traveller=Performer("Protagonist",goalOrange);
             moving=new Transform[12];
             Transform Piece(string name, Vector3 size, Material m) => Box(goalSet,name,Vector3.zero,size,m);
@@ -245,7 +254,11 @@ namespace Horizon.UI
                     moving[0]=Lantern(P(0,.7f),warmLight);
                     moving[1]=Orbit(goalSet,Vector3.zero,.53f,portalLight);
                     break;
+                default:
+                    performance=BuildPerformance(film.id);
+                    break;
             }
+            PrepareActionFrame();
             SampleGoalFilm(0);
         }
 
@@ -262,10 +275,11 @@ namespace Horizon.UI
             float lift=Smooth(0,.31f,t), act=Smooth(.25f,.74f,t), end=Smooth(.68f,1,t);
             float raised=lift*(1-end);
             float step=Mathf.Sin(act*4*Mathf.PI);
-            AimGoalCamera(P(0,.48f,.08f),4.7f-.57f*lift+.18f*end,Mathf.Lerp(10,-5,t),12-6*lift+6*end);
+            AimGoalCamera(P(0,1.04f,.08f),5.62f-.45f*lift+.18f*end,Mathf.Lerp(10,-5,t),12-6*lift+6*end);
             if (goalClip!=null && goalArt!=null)
             {
                 goalClip.SampleAnimation(goalArt.gameObject,goalClip.length*t);
+                FitMeshes(actionMeshes,.33f,.805f);
                 return;
             }
             var m=moving;
@@ -400,6 +414,8 @@ namespace Horizon.UI
                     m[1].localPosition=m[0].localPosition; m[1].localScale=Vector3.one*(.47f+1.16f*act);
                     break;
             }
+            performance?.Invoke(t);
+            FitMeshes(actionMeshes,.33f,.805f);
         }
     }
 }

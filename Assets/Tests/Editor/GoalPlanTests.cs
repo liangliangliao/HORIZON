@@ -24,7 +24,7 @@ namespace Horizon.Tests
             var library=GoalFilms.Read(Asset("Films"));
             var plan=Example(name);
             Assert.AreEqual(count,plan.steps.Count);
-            Assert.AreEqual(14,library.scenes.Select(s=>s.name).Distinct().Count());
+            Assert.AreEqual(24,library.scenes.Select(s=>s.name).Distinct().Count());
             foreach(var step in plan.steps)
             {
                 var film=library.Find(step.task.kind);
@@ -261,6 +261,99 @@ namespace Horizon.Tests
             Assert.AreEqual(0,draft.Count); Assert.AreEqual(preference,draft.prompt);
             Assert.IsTrue(draft.Valid);
             Assert.That(JsonUtility.ToJson(draft),Does.Not.Contain("secret-test-key"));
+        }
+
+        [TestCase(false,false)]
+        [TestCase(false,true)]
+        [TestCase(true,false)]
+        [TestCase(true,true)]
+        public void DrawPreferencesControlPlaybackOnly(bool muteToday,bool muteEcho)
+        {
+            var prefs=new PlayerPreferences{skipImmediate=muteToday,skipEcho=muteEcho};
+            var goals=new GoalPortfolio();
+            var p=Example("General");
+            Assert.True(goals.Adopt(p));
+            for(int i=0;i<p.steps.Count;i++)
+            {
+                var step=p.Next;
+                Assert.True(goals.Start(step));
+                Assert.True(goals.Record(step,"记录 "+i,DateTime.Today));
+                var seen=new System.Collections.Generic.List<GoalReveal>();
+                do
+                {
+                    goals.SkipMuted(prefs);
+                    if(goals.pending==GoalReveal.None) break;
+                    seen.Add(goals.pending);
+                    Assert.True(goals.Acknowledge(p,goals.pending));
+                } while(goals.pending!=GoalReveal.None);
+                Assert.AreEqual(!muteToday,seen.Contains(GoalReveal.Immediate));
+                Assert.AreEqual(i>0 && !p.Complete && !muteEcho,seen.Contains(GoalReveal.Echo));
+                Assert.AreEqual(p.Complete && !muteEcho,seen.Contains(GoalReveal.Finale));
+                Assert.AreEqual(i+1,p.Count);
+            }
+            var day=new FeedbackRecord{kind=FeedbackKind.Deadline,showDraw=true,stardust=31};
+            day.beats.Add(new FeedbackBeat());
+            day.SkipMuted(prefs);
+            Assert.AreEqual(!muteToday?0:muteEcho?2:1,day.drawsSeen);
+            if(!muteToday) day.drawsSeen++;
+            day.SkipMuted(prefs);
+            Assert.AreEqual(muteEcho?2:1,day.drawsSeen);
+            Assert.AreEqual(31,day.stardust);
+            var group=new FeedbackRecord{kind=FeedbackKind.Echoes,showDraw=true,drawsSeen=1};
+            group.beats.AddRange(new[]{new FeedbackBeat(),new FeedbackBeat(),new FeedbackBeat()});
+            group.SkipMuted(prefs);
+            Assert.AreEqual(muteEcho?3:1,group.drawsSeen);
+        }
+
+        [Test]
+        public void RehearsalIsPrivateToOneStepAndNeverProgress()
+        {
+            var legacy=JsonUtility.FromJson<PlayerPreferences>("{\"version\":1}");
+            Assert.True(legacy.AutoDraw(GoalReveal.Immediate));
+            Assert.True(legacy.AutoDraw(GoalReveal.Finale));
+            var archive=new ArchiveData();archive.Repair();
+            var goals=archive.goals;
+            var a=Example("Testing");var b=Example("Accounting");
+            goals.Adopt(a);
+            Assert.False(a.Next.Rehearse(" ","行动"));
+            Assert.True(a.Next.Rehearse("十分钟","检查一个用例"));
+            Assert.False(a.Next.started); Assert.AreEqual(0,a.Count);
+            Assert.AreEqual(GoalReveal.None,goals.pending);
+            goals.Adopt(b);Assert.False(b.Next.Rehearsed);
+            archive.preferences.skipImmediate=true;
+            var loaded=JsonUtility.FromJson<ArchiveData>(JsonUtility.ToJson(archive));
+            loaded.Repair();
+            Assert.True(loaded.preferences.skipImmediate); Assert.False(loaded.preferences.skipEcho);
+            var plans=loaded.goals;
+            Assert.True(plans.Select(a.id));
+            var step=plans.Selected.Next;
+            Assert.AreEqual("检查一个用例",step.response);
+            Assert.True(plans.Start(step));step.review=RehearsalReview.Changed;
+            Assert.True(plans.Record(step,"跑了两条用例",DateTime.Today));
+            Assert.False(step.Rehearse("以后","改变记录"));
+            Assert.True(plans.SkipMuted(loaded.preferences));
+            Assert.AreEqual("我换了做法",step.ReviewText);
+            Assert.False(plans.Selected.Next.Rehearsed);
+        }
+
+        [TestCase("先试一次最小版本","begin")]
+        [TestCase("第一次公开演讲","courage")]
+        [TestCase("制定标准","author")]
+        [TestCase("列出可控的条件","control")]
+        [TestCase("尊重意愿，让对方决定","release")]
+        [TestCase("起草补救计划","repair")]
+        [TestCase("给同学写教程","teach")]
+        [TestCase("社区服务","serve")]
+        [TestCase("规划新一轮练习","renew")]
+        [TestCase("拒绝额外任务","boundary")]
+        public void IntentHasACompleteReplaceableFilm(string action,string kind)
+        {
+            Assert.AreEqual(kind,GoalFilms.Match(action));
+            var film=GoalFilms.Read(Asset("Films")).Find(kind);
+            Assert.AreEqual(kind,film.asset);
+            StringAssert.Contains(kind,GoalPlanner.Instructions);
+            Assert.IsTrue(film.Valid);
+            Assert.AreEqual(6,new[]{film.first,film.second,film.third,film.reveal,film.echo,film.finale}.Distinct().Count());
         }
 
         [Test]

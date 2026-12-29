@@ -13,7 +13,7 @@ git diff c283f7f -- Assets/Resources/EchoArchive Assets/Resources/HorizonCaseFla
 
 ## 从蓄势开始播
 
-[原项目的录屏分析与时间表](https://github.com/liangliangliao/HORIZON/blob/c283f7f9cd14ffc9dbe39468765ca62382145f0b/docs/PRIZE_DRAW_REFERENCE.md) 和 [V4 情绪演出说明](https://github.com/liangliangliao/HORIZON/blob/c283f7f9cd14ffc9dbe39468765ca62382145f0b/docs/HORIZON_EMOTIONAL_CINEMATIC_SYSTEM_V4.md) 记录了团队如何参考途游捕鱼等演出设计自己的节拍。此处找回的是 HORIZON 仓库内自制的程序和音效。旧游戏素材、行动文案表演、抽取算法和虚构倍率均未引入。目标模式保留 14 个可替换的行动剧本。
+[原项目的录屏分析与时间表](https://github.com/liangliangliao/HORIZON/blob/c283f7f9cd14ffc9dbe39468765ca62382145f0b/docs/PRIZE_DRAW_REFERENCE.md) 和 [V4 情绪演出说明](https://github.com/liangliangliao/HORIZON/blob/c283f7f9cd14ffc9dbe39468765ca62382145f0b/docs/HORIZON_EMOTIONAL_CINEMATIC_SYSTEM_V4.md) 记录了团队如何参考途游捕鱼等演出设计自己的节拍。此处找回的是 HORIZON 仓库内自制的程序和音效。旧游戏素材、行动文案表演、抽取算法和虚构倍率均未引入。目标模式提供 24 个可替换的行动剧本。
 
 第 236 版将起点裁到了冲击帧。现在目标计划和人生推演都从第 0 秒的场景开始，在三拍接触后短暂拉开镜头，再向物件的局部推近。倒数五拍加速，光线消退，画面停住。无需操作就能自动揭晓。轻触画面能加强一次聚焦，间隔至少 0.6 秒，最终静止段不接受聚焦。触摸不改变结果和时长。
 
@@ -40,5 +40,5 @@ git diff c283f7f -- Assets/Resources/EchoArchive Assets/Resources/HorizonCaseFla
 
 - 目标计划使用自己的记录。每次即时开奖后，下一次实践会带回上一步，收官时依次跟拍开端、中段、结尾各自的实物。三个读数来自已完成行动、不同阶段、不同实践日期。编辑 [GoalFilms.json](../Assets/Resources/GoalFilms.json) 或提供 [可替换的模型和动画](GOAL_STUDIO.md) 不改变这些数值。
 - 人生推演使用已经结算的资源变化。关系与金钱按当前存档字段映射。支出单列。如果没有增加资源，只展示已发放的星尘或「暂无新增」。最后一次行动先播即时开奖，再从该次人生的行动、点亮的门和结算星尘生成最终回声。收看进度保存在 pendingFeedback.drawsSeen。重看、跳过和续播都不发放奖励。旧回执不会被重新排入队列。
-- 目标主页按本目标完成步数与总步数定位人物。提交后收下记录，人物走过新增路段。切换、重开和回看时直接定位，完成时与投影重合。开启减弱动效后直接显示终点或当前进度。
-- Unity 的 GoalStudioTests 使用游戏本身的相机与画布生成 8g-departure、8g-half、8g-arrived、两种模式的开奖截图和含开奖音效的影片 GoalFilms.mp4。GoalEffects.pcm 为 22050 Hz 单声道 16 位小端数据，每次冲击前连续 8820 个采样为零。人生演示使用固定示例回执，另有运行中的人生选择、存档续播与重看测试。
+- 目标主页按本目标完成步数与总步数定位人物。提交后收下记录，人物走过新增路段。切换、重开和回看时直接定位，完成时与投影重合。平时步态循环，关闭自动开奖也能照常前进。开启减弱动效后直接显示终点或当前进度。
+- Unity 的 GoalStudioTests 使用游戏本身的相机与画布生成 8g-departure、8g-half、8g-arrived、两种模式的开奖截图和含代表场次开奖音效的影片 GoalFilms.mp4。GoalEffects.pcm 为 22050 Hz 单声道 16 位小端数据，每次冲击前连续 8820 个采样为零。人生演示使用固定示例回执，另有运行中的人生选择、存档续播与重看测试。

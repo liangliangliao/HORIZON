@@ -12,6 +12,10 @@ namespace Horizon.Game
         public bool haptics = true;
         public bool reducedMotion;
         public bool batterySaver;
+        // Negative fields keep both tracks enabled in saves made before these settings.
+        public bool skipImmediate, skipEcho;
+        public bool AutoDraw(GoalReveal phase) => phase==GoalReveal.Immediate ? !skipImmediate :
+            (phase==GoalReveal.Echo || phase==GoalReveal.Finale) && !skipEcho;
     }
 
     public static class ProductExperience

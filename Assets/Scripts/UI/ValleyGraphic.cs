@@ -7,6 +7,8 @@ namespace Horizon.UI
     // stretching the traveller or drawing the diorama through the image.
     public sealed class ValleyGraphic : MaskableGraphic
     {
+        public const float Ledge=.195f;
+        public float SafeFraction=1;
         public Texture2D Landscape;
         public override Texture mainTexture { get { return Landscape != null ? Landscape : base.mainTexture; } }
 
@@ -26,7 +28,7 @@ namespace Horizon.UI
                 tint.a *= opacity[i];
                 for (int j = 0; j < 2; j++)
                     mesh.AddVert(new Vector2(j == 0 ? r.xMin : r.xMax, y), tint,
-                        new Vector2(0.5f + (j - 0.5f) * width, 0.5f + (v - 0.5f) * height));
+                        new Vector2(0.5f + (j - 0.5f) * width, Mathf.Clamp01(Ledge + (v - Ledge*SafeFraction) * height)));
                 if (i == 0) continue;
                 int n = i * 2;
                 mesh.AddTriangle(n - 2, n, n + 1);

@@ -71,10 +71,10 @@ namespace Horizon.Game
         {
             switch(kind)
             {
-                case "persist": case "recover": return 0;
-                case "care": return 1;
-                case "project": case "learn": case "verify": return 2;
-                case "consult": case "cooperate": return 3;
+                case "boundary": case "persist": case "recover": return 0;
+                case "care": case "courage": case "serve": return 1;
+                case "author": case "control": case "project": case "learn": case "verify": return 2;
+                case "teach": case "release": case "consult": case "cooperate": return 3;
                 case "choose": return 4;
                 default: return 5;
             }

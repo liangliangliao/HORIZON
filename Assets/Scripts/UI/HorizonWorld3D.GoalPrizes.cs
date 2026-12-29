@@ -47,6 +47,7 @@ namespace Horizon.UI
             var theme=RevealTheme.From(draw);
             if(draw.Echo) BuildArchive(draw,films,theme);
             else BuildDay(draw,films,theme);
+            PreparePrizeFrame(draw);
             for(int i=0;i<inwardBeams.Length;i++)
                 inwardBeams[i]=CaseRibbon(goalStage,"Inward light "+i);
             return theme;

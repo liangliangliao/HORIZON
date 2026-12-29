@@ -132,36 +132,57 @@ namespace Horizon
             Caption("Wordmark","H O R I Z O N",32,Paper,.916f,.983f,.156f,.56f);
             var settings=Hit(root,"Goal settings",ShowSettings,.797f,.906f,.947f,.988f);
             Icon(settings.transform,Mark.Sliders,Paper,.5f,.5f,.44f,.54f);
-            Caption("Target count",plan==null?"投  射  未  来":"目 标  "+(Goals.plans.IndexOf(plan)+1)+"  /  "+Goals.plans.Count,
-                32,Amber,.851f,.90f,.055f,.945f,TextAnchor.MiddleCenter);
-            Caption("My goal",plan==null?"你想把什么变成现实？":Brief(plan.title,32),55,Paper,.746f,.852f,.066f,.934f,TextAnchor.MiddleCenter);
+            if(plan!=null)
+            {
+                var add=Hit(root,"New goal",()=>NewGoal("",""),.546f,.911f,.792f,.988f);
+                View.Label(add.transform,"New","新建目标",30,Amber,TextAnchor.MiddleRight,0,0,1,1);
+            }
+            Caption("Target count",plan==null?"我 的 方 向":plan.Complete?"已 经 抵 达":"我 正 走 向",
+                30,Amber,.866f,.908f,.055f,.945f,TextAnchor.MiddleCenter);
+            Caption("My goal",plan==null?"你想让什么发生改变？":Brief(plan.title,36),52,Paper,.76f,.864f,.064f,.936f,TextAnchor.MiddleCenter);
             if(plan==null)
             {
-                Caption("Plan title","从一个目标出发",48,Paper,.408f,.478f);
-                Caption("Plan invitation","写下想做的事，让 AI 拟一份计划。\n每一步都能改写，做过的事会留下回声。",33,Mist,.308f,.405f);
-                GoalButton("New goal","定义我的目标",()=>NewGoal("",""),.201f,.285f,primary:true,size:40);
-                Caption("Try","从示例开始",28,Amber,.148f,.193f);
-                GoalButton("Accounting example","会计自考",()=>NewGoal(AccountingGoal,"每周 6 小时，先核实本地政策"),.076f,.146f,.062f,.487f);
-                GoalButton("Testing example","软件测试",()=>NewGoal(TestingGoal,"零基础，每周 6 小时"),.076f,.146f,.513f,.938f);
+                Caption("Plan title","从今天能做的事开始",46,Paper,.406f,.478f);
+                Caption("Plan invitation","选一个目标，定下今天的一步。\n去试一试，再回来写下实际发生的事。",34,Mist,.312f,.408f);
+                GoalButton("New goal","定下我的目标",()=>NewGoal("",""),.218f,.302f,primary:true,size:40);
+                Caption("Try","也可以从示例开始",28,Amber,.166f,.211f);
+                GoalButton("Accounting example","会计自考",()=>NewGoal(AccountingGoal,"每周 6 小时，先核实本地政策"),.10f,.164f,.062f,.49f);
+                GoalButton("Testing example","软件测试",()=>NewGoal(TestingGoal,"零基础，每周 6 小时"),.10f,.164f,.51f,.938f);
+                var enter=Hit(root,"Explore lives",Stories,.055f,.009f,.945f,.092f);
+                string label=archive.active!=null?"继续人生推演":"想先试一试？进入人生推演";
+                View.Label(enter.transform,"Explore label",label,30,Mist,TextAnchor.MiddleCenter,0,0,1,1);
+                return;
             }
-            else
+
+            var step=plan.Next;
+            bool done=plan.Complete;
+            int index=done?plan.Count-1:plan.Count;
+            Caption("Step count",done?"实践记录":"第 "+(index+1)+" 步   /   "+Brief(step.task.stage,16),32,Amber,.428f,.48f,.065f,.704f);
+            Caption("Steps done",plan.Count+" / "+plan.steps.Count+" 步",31,Paper,.428f,.48f,.71f,.933f,TextAnchor.MiddleRight);
+            GoalProgress(.409f,plan.Count,plan.steps.Count);
+            Caption("Current step",done?"这些行动，已经成为我的一部分":Brief(step.task.title,32),46,Paper,.305f,.401f);
+            string line=done?"最后一次  ·  "+Brief(plan.steps[index].evidence,36):
+                step.Rehearsed?"遇到困难时  ·  "+Brief(step.response,36):
+                step.started?"回来记录做过的事，或把这一步改小。":Brief(step.task.when,32)+"   ·   做完再记录";
+            Caption("When",line,31,Mist,.233f,.309f);
+            GoalButton("Current action",done?"回看我的实践":step.started?"继续记录":"查看这一步",()=>{
+                if(done) GoalReview(plan,index,ShowGoals,false);
+                else GoalDetail(plan,index,ShowGoals);
+            },.133f,.219f,.061f,.611f,true,38);
+            if(done) GoalButton("Final return","最终回声",()=>PlayGoalReveal(plan,index,GoalReveal.Finale,true,ShowGoals),.133f,.219f,.632f,.939f,false,32);
+            else GoalButton("Rehearse today",step.Rehearsed?"改预案":"先预演",()=>RehearseStep(plan,step,ShowGoals),.133f,.219f,.632f,.939f,false,33);
+
+            View.Fill(root,"Menu line",Rule,.055f,.106f,.945f,.107f);
+            void Entry(int i,string id,string title,Mark mark,Action click)
             {
-                var step=plan.Next;
-                Caption("Step count",plan.Complete?"计划已走完":step.task.stage,32,Amber,.425f,.478f,.065f,.705f);
-                Caption("Steps done",plan.Count+" / "+plan.steps.Count+" 步",32,Paper,.425f,.478f,.71f,.933f,TextAnchor.MiddleRight);
-                GoalProgress(.403f,plan.Count,plan.steps.Count);
-                Caption("Current step",plan.Complete?"回望走过的路":Brief(step.task.title,28),47,Paper,.295f,.396f);
-                Caption("When",plan.Complete?"已记录所有实践，可以重看最终回声。":step.task.when+"  ·  "+Films.Find(step.task.kind).name,30,Mist,.244f,.30f);
-                GoalButton("Current action",plan.Complete?"重看最终回声":step.started?"继续实践并记录":"查看这一步",()=>{
-                    if(plan.Complete) PlayGoalReveal(plan,plan.Count-1,GoalReveal.Finale,true,ShowGoals);
-                    else GoalDetail(plan,plan.Count,ShowGoals);
-                },.151f,.232f,primary:true,size:38);
-                GoalButton("All goals","切换目标",()=>GoalList(0),.062f,.134f,.06f,.341f,false,30);
-                GoalButton("Plan map","计划全览",()=>PlanMap(plan,Math.Min(plan.steps.Count-1,plan.Count)/5,false),.062f,.134f,.356f,.642f,false,30);
-                GoalButton("New goal","新建目标",()=>NewGoal("",""),.062f,.134f,.657f,.94f,false,30);
+                float x=.038f+i*.308f;
+                var entry=Hit(root,id,click,x,.007f,x+.308f,.104f).transform;
+                Icon(entry,mark,Amber,.5f,.709f,.205f,.355f);
+                View.Label(entry,"Title",title,30,Paper,TextAnchor.MiddleCenter,0,.07f,1,.495f);
             }
-            var exit=Hit(root,"Explore lives",Stories,.26f,0,.74f,.06f);
-            View.Label(exit.transform,"Explore label",archive.active!=null?"继续人生推演":"进入人生推演",28,Mist,TextAnchor.MiddleCenter,0,0,1,1);
+            Entry(0,"All goals","我的目标",Mark.Compass,()=>GoalList(Goals.plans.IndexOf(plan)/5));
+            Entry(1,"Plan map","行动计划",Mark.Map,()=>PlanMap(plan,index/5,false));
+            Entry(2,"Explore lives","人生推演",Mark.Echo,Stories);
         }
 
         private void PlaceGoalTraveller(GoalPlan plan,bool advance)
@@ -170,7 +191,7 @@ namespace Horizon
             // activity must never flip the destination to the opposite hill.
             string first=plan.steps[0].task.kind;
             var aim=first=="recover"?FutureAim.Breathe:
-                first=="consult" || first=="cooperate" || first=="care"?FutureAim.Connect:FutureAim.Create;
+                first=="consult" || first=="cooperate" || first=="care" || first=="serve" || first=="teach"?FutureAim.Connect:FutureAim.Create;
             journey.PlacePlan(aim,plan.Count,plan.steps.Count,advance);
         }
 
@@ -228,12 +249,13 @@ namespace Horizon
                 if(!string.IsNullOrWhiteSpace(goalTitle) && !string.IsNullOrWhiteSpace(goalPrompt)) return true;
                 notice.text="请填写目标与计划生成提示词。"; notice.color=Peach; return false;
             }
-            GoalButton("Configure planner","设置 AI",()=>{goalSettingsReturn=ComposeGoal;ShowAISettings();},.151f,.217f,.063f,.343f,false,29);
+            void Configure() { goalSettingsReturn=ComposeGoal;ShowAISettings(); }
+            GoalButton("Configure planner","配置 AI",Configure,.151f,.217f,.063f,.28f,false,29);
             GoalButton("Save brief","保存为默认",()=>{
                 if(!GoalPlanner.Text(goalPrompt,1200)) {notice.text="请先填写提示词。";return;}
                 Goals.prompt=goalPrompt.Trim(); Save(); notice.text="已保存为新目标的默认提示词。"; notice.color=Palette.Mint;
-            },.151f,.217f,.358f,.656f,false,29);
-            GoalButton("Local plan","本地模板",()=>{
+            },.151f,.217f,.298f,.602f,false,29);
+            void Local() {
                 if(!Ready())return;
                 string key=goalTitle.Contains("会计") || goalTitle.Contains("自考") && goalTitle.Contains("财务")?"Accounting":
                     goalTitle.Contains("软件测试") || goalTitle.Contains("测试工程师")?"Testing":"General";
@@ -241,9 +263,17 @@ namespace Horizon
                 var draft=GoalPlanner.Parse(context,Resources.Load<TextAsset>("Goal"+key).text,
                     key=="General"?"本地通用模板":key=="Accounting"?"本地会计模板":"本地测试模板");
                 PlanMap(draft,0,true);
-            },.151f,.217f,.671f,.937f,false,29);
+            }
+            if(provider==AIProvider.Local)
+            {
+                notice.text="本地模板无需联网。想按个人情况定制，请先配置 AI。";
+                GoalButton("Plan help","模板说明",()=>{notice.text="内置会计自考、软件测试和通用计划。模板不读取提示词，采纳前可以逐步修改。";},.151f,.217f,.62f,.937f,false,29);
+                GoalButton("Local plan","先看本地计划",Local,.045f,.132f,primary:true,size:38);
+                return;
+            }
+            GoalButton("Local plan","本地模板",Local,.151f,.217f,.62f,.937f,false,29);
             Button generate=null;
-            generate=GoalButton("Generate plan",provider==AIProvider.Local?"配置在线 AI":"让 AI 拟定行动计划",()=>{
+            generate=GoalButton("Generate plan","让 AI 拟定行动计划",()=>{
                 if(!Ready())return;
                 if(archive.ai.provider==AIProvider.Local) {goalSettingsReturn=ComposeGoal;ShowAISettings();return;}
                 GenerateGoalPlan(notice,generate);

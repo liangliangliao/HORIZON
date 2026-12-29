@@ -44,10 +44,20 @@ namespace Horizon
         private void ResumeGoalReveal()
         {
             var plan=Goals.Selected;
-            PlayGoalReveal(plan,plan.Count-1,Goals.pending,false,()=>{
+            if(Goals.SkipMuted(archive.preferences)) Save();
+            void Arrive()
+            {
+                var last=plan.steps[plan.Count-1];
+                if(last.Rehearsed) { GoalReview(plan,plan.Count-1,Home,true); return; }
+                Home();
+            }
+            void Home()
+            {
                 ShowGoals();
                 if (journey!=null && Goals.Selected==plan) PlaceGoalTraveller(plan,true);
-            });
+            }
+            if(Goals.pending==GoalReveal.None) Arrive();
+            else PlayGoalReveal(plan,plan.Count-1,Goals.pending,false,Arrive);
         }
 
         private void PlayGoalReveal(GoalPlan plan,int index,GoalReveal phase,bool replay,Action after)
@@ -56,8 +66,8 @@ namespace Horizon
             var film=Films.Find(draw.Kind);
             bool final=phase==GoalReveal.Finale;
             string line=final?film.finale:draw.Echo?film.echo:film.reveal;
-            string button=replay?"返回":!draw.Echo && (plan.Count>1 || plan.Complete)?
-                (plan.Complete?"开启最终回声":"查看上一步的回声"):"收下这段记录";
+            string button=replay?"返回":!draw.Echo && !archive.preferences.skipEcho && (plan.Count>1 || plan.Complete)?
+                (plan.Complete?"开启最终回声":"查看上一步的回声"):plan.steps[index].Rehearsed?"对照预演与实践":"收下这段记录";
             PlayDraw(draw,replay,line,button,()=>{
                 if(replay) {after();return;}
                 if(!Goals.Acknowledge(plan,phase))return;
@@ -73,12 +83,8 @@ namespace Horizon
         {
             var record=archive.pendingFeedback;
             if(record==null || !record.showDraw || record.presented || record.drawsSeen>=record.DrawCount) return false;
-            if(archive.preferences.reducedMotion)
-            {
-                record.drawsSeen=record.DrawCount;
-                Save();
-                return false;
-            }
+            if(record.SkipMuted(archive.preferences)) Save();
+            if(record.drawsSeen>=record.DrawCount) return false;
             int index=Mathf.Max(0,record.drawsSeen);
             var run=record.kind==FeedbackKind.Deadline?archive.runs[archive.runs.Count-1]:null;
             var draw=new RevealReceipt(record,index,run);
@@ -102,7 +108,10 @@ namespace Horizon
             var theme=world.BeginRewardDraw(draw,Films);
             var energy=CinematicRevealGraphic.Attach(root,0);
             var score=PrizeFlightGraphic.Attach(root,1);
-            View.Rect(root,"Cinema edges",0,0,1,1).gameObject.AddComponent<CinematicCurtainGraphic>().raycastTarget=false;
+            var curtain=View.Rect(root,"Cinema edges",0,0,1,1);
+            curtain.gameObject.AddComponent<CinematicCurtainGraphic>().raycastTarget=false;
+            EdgeToEdge(energy.rectTransform);
+            EdgeToEdge(curtain);
             var fade=View.Fill(root,"Fade into reveal",Night,-1,-1,2,2);
             string header=final?"最 终 回 声":draw.Echo?"时 间 回 声":"即 时 开 奖";
             var type=Caption("Film type",(replay?"重 温   /   ":"")+header,38,draw.Echo?Palette.Mint:Amber,
@@ -144,7 +153,8 @@ namespace Horizon
                 var origin=world.SampleRewardDraw(draw,moment,flash,still,replay);
                 energy.Sample(t,moment.Charge,flash,draw.Seed,origin,draw.Echo,still);
                 var frame=new PrizeFlight(moment,draw.Items,still);
-                score.Sample(frame,theme.Accent,origin,draw.Seed);
+                var bounds=new Rect(root.anchorMin,root.anchorMax-root.anchorMin);
+                score.Sample(frame,theme.Accent,Rect.PointToNormalized(bounds,origin),draw.Seed);
 
                 // Leave the final close-up and pause free of captions and input hints.
                 float hush=moment.Close;
