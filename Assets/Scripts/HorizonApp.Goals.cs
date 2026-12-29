@@ -36,9 +36,9 @@ namespace Horizon
 
         // Best-fit can shrink a full Chinese paragraph to a single line. Keep
         // instructions legible even for the longest editable plan and record.
-        private void GoalParagraph(string id,string value,int size,float bottom,float top)
+        private void GoalParagraph(string id,string value,int size,float bottom,float top,Transform parent=null)
         {
-            var viewport=View.Rect(root,id+" viewport",.068f,bottom,.932f,top);
+            var viewport=View.Rect(parent??root,id+" viewport",.068f,bottom,.932f,top);
             viewport.gameObject.AddComponent<Image>().color=Color.clear;
             viewport.gameObject.AddComponent<RectMask2D>();
             var scroll=viewport.gameObject.AddComponent<ScrollRect>();

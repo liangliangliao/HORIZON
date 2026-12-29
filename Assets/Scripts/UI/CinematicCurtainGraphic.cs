@@ -9,13 +9,15 @@ namespace Horizon.UI
         protected override void OnPopulateMesh(VertexHelper mesh)
         {
             mesh.Clear(); Rect r=rectTransform.rect;
-            Color clear=new Color(.002f,.007f,.018f,0), mid=new Color(.002f,.007f,.018f,.62f),
+            Color clear=new Color(.002f,.007f,.018f,0), mid=new Color(.002f,.007f,.018f,.82f),
                 deep=new Color(.002f,.007f,.018f,.94f), side=new Color(.002f,.007f,.018f,.23f);
-            // Two-stage falloff gives the three top text bands stable contrast
-            // without becoming an opaque card over the cinematic subject.
-            Quad(mesh,new Vector2(r.xMin,r.yMin+r.height*.62f),new Vector2(r.xMax,r.yMin+r.height*.78f),clear,mid);
-            Quad(mesh,new Vector2(r.xMin,r.yMin+r.height*.78f),new Vector2(r.xMax,r.yMax),mid,deep);
-            Quad(mesh,new Vector2(r.xMin,r.yMin),new Vector2(r.xMax,r.yMin+r.height*.34f),deep,clear);
+            // The curtain spans the display. Keep its dark stops under the
+            // *safe area* captions, even when a white book fills the shot.
+            float Y(float y) => r.yMin+r.height*Mathf.InverseLerp(rectTransform.anchorMin.y,rectTransform.anchorMax.y,y);
+            Quad(mesh,new Vector2(r.xMin,Y(.63f)),new Vector2(r.xMax,Y(.786f)),clear,mid);
+            Quad(mesh,new Vector2(r.xMin,Y(.786f)),new Vector2(r.xMax,r.yMax),mid,deep);
+            Quad(mesh,new Vector2(r.xMin,r.yMin),new Vector2(r.xMax,Y(.227f)),deep,mid);
+            Quad(mesh,new Vector2(r.xMin,Y(.227f)),new Vector2(r.xMax,Y(.335f)),mid,clear);
             SideQuad(mesh,new Vector2(r.xMin,r.yMin),new Vector2(r.xMin+r.width*.12f,r.yMax),side,clear);
             SideQuad(mesh,new Vector2(r.xMax-r.width*.12f,r.yMin),new Vector2(r.xMax,r.yMax),clear,side);
         }

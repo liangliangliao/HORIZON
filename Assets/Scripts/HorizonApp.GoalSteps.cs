@@ -107,7 +107,7 @@ namespace Horizon
             if(step.Rehearsed)
             {
                 Caption("Check","事先想好的办法",29,Amber,.697f,.755f);
-                GoalParagraph("Fallback plan","如果"+step.obstacle+"，我可以"+step.response,32,.556f,.695f);
+                GoalParagraph("Fallback plan",step.obstacle+"\n"+step.response,33,.556f,.695f);
                 Caption("Review choice","这次实际怎样？  ·  可选",28,Palette.Mint,.49f,.552f);
                 var options=new Button[3];
                 void Choose(RehearsalReview choice)

@@ -266,18 +266,29 @@ namespace Horizon.Tests
             Button(app, "Master back").onClick.Invoke(); yield return null;
             Button(app, "Master hub").onClick.Invoke(); yield return null;
             Button(app, "Master feature 0").onClick.Invoke(); yield return null;
+            yield return Capture(app, "8g-simulation-setup");
             Button(app, "Start imagination").onClick.Invoke(); yield return null;
             Assert.AreEqual(ImaginePhase.VictoryAnchor, archive.imagination.phase);
             yield return Capture(app, "41-victory-anchor");
             int safety = 0;
             while (archive.imagination.phase != ImaginePhase.Complete && safety++ < 40)
             {
-                if (archive.imagination.phase == ImaginePhase.Preparation) Button(app, "Preparation action 0").onClick.Invoke();
-                else if (archive.imagination.phase == ImaginePhase.Recover) { yield return Capture(app, "42-imagine-recovery"); Button(app, "Recovery action 1").onClick.Invoke(); }
+                if (archive.imagination.phase == ImaginePhase.Preparation)
+                {
+                    yield return Capture(app, "8g-simulation-prepare");
+                    Button(app, "Preparation action 0").onClick.Invoke();
+                }
+                else if (archive.imagination.phase == ImaginePhase.Recover)
+                {
+                    yield return Capture(app, "42-imagine-recovery");
+                    yield return Capture(app, "8g-simulation-recover");
+                    Button(app, "Recovery action 1").onClick.Invoke();
+                }
                 else Button(app, "Continue imagination").onClick.Invoke();
                 yield return null;
             }
             Assert.AreEqual(1, archive.imagination.failures); Assert.AreEqual(1, archive.imagination.recovered);
+            yield return Capture(app, "8g-simulation-summary");
             Button(app, "Keep future memory").onClick.Invoke(); yield return null;
             Assert.AreEqual(1, life.Master.memories.Count); Assert.AreEqual(1, archive.futureMemories.Count);
             Button(app, "Master feature 4").onClick.Invoke(); yield return null;

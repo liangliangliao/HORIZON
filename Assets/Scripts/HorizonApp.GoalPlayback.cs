@@ -126,8 +126,8 @@ namespace Horizon
             var amount=Caption("Receipt","",size,new Color(1,.74f,.14f),center-half,center+half,.123f,.877f,TextAnchor.MiddleCenter);
             amount.lineSpacing=.87f;
             var face=PrizeLettering.Attach(amount);
-            var stage=Caption("Release line","",34,Amber,.171f,.227f,.05f,.95f,TextAnchor.MiddleCenter);
-            var trace=Caption("Recorded evidence","",29,Paper,.108f,.172f,.055f,.945f,TextAnchor.MiddleCenter);
+            var stage=Caption("Release line","",37,Amber,.173f,.227f,.05f,.95f,TextAnchor.MiddleCenter);
+            var trace=Caption("Recorded evidence","",32,Paper,.108f,.172f,.055f,.945f,TextAnchor.MiddleCenter);
             Text controlText=null;
             float elapsed=0,lastFocus=-10;
             bool settled=false, closed=false;

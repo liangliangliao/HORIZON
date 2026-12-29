@@ -37,6 +37,63 @@ namespace Horizon.Tests
             field.text=text;
         }
 
+        private void CheckRehearsalLayout()
+        {
+            // Direct children occupy separate rows, including the duplicate
+            // back control at the bottom of a life simulation.
+            var overlay=Get<RectTransform>("overlay");
+            var regions=overlay.Cast<RectTransform>().Where(r=>r.name!="Master shade" &&
+                r.gameObject.activeInHierarchy).ToArray();
+            var bounds=new Rect[regions.Length];
+            for(int i=0;i<regions.Length;i++)
+            {
+                var rect=regions[i];
+                bounds[i]=new Rect(rect.anchorMin,rect.anchorMax-rect.anchorMin);
+                Assert.That(bounds[i].xMin,Is.GreaterThanOrEqualTo(0),rect.name);
+                Assert.That(bounds[i].yMin,Is.GreaterThanOrEqualTo(0),rect.name);
+                Assert.That(bounds[i].xMax,Is.LessThanOrEqualTo(1),rect.name);
+                Assert.That(bounds[i].yMax,Is.LessThanOrEqualTo(1),rect.name);
+                for(int j=0;j<i;j++)
+                    Assert.False(bounds[i].Overlaps(bounds[j]),rect.name+" overlaps "+regions[j].name);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator RehearsalDisplaysTheSetbackAndChoicesTogetherWithoutObscuringNavigation()
+        {
+            yield return new EnterPlayMode();
+            yield return null;
+            Setup();
+            Call("ShowImagineSetup");
+            Type("Imagine goal","向评审小组讲解自己的作品");
+            Tap("Imagine two failures");
+            CheckRehearsalLayout();
+            Tap("Start imagination");
+            var run=archive.imagination;
+            Assert.AreEqual(2,run.RequiredFailures);
+            CheckRehearsalLayout();
+            Tap("Continue imagination");
+            CheckRehearsalLayout();
+            Tap("Preparation action 2");
+            CheckRehearsalLayout();
+            for(int i=0;i<2;i++)
+            {
+                Tap("Continue imagination");
+                Assert.AreEqual(ImaginePhase.Recover,run.phase);
+                CheckRehearsalLayout();
+                var text=Get<RectTransform>("overlay").GetComponentsInChildren<Text>().Single(t=>t.name=="Imagine beat");
+                Assert.AreEqual(run.timeline.Last(b=>b.phase==ImaginePhase.Failure).text,text.text);
+                Tap("Recovery action "+i);
+                CheckRehearsalLayout();
+            }
+            Tap("Continue imagination");
+            Assert.AreEqual(ImaginePhase.Complete,run.phase);
+            CheckRehearsalLayout();
+            Assert.AreEqual(2,run.memories.Count);
+            Assert.AreEqual(0,archive.goals.plans.Count);
+            yield return new ExitPlayMode();
+        }
+
         private void Setup()
         {
             app=Object.FindObjectOfType<HorizonApp>();

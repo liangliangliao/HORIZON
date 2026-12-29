@@ -30,7 +30,7 @@ namespace Horizon
                     .565f,.634f,x,x+.28f,false,29);
             }
             Example(0,"没时间","只剩十分钟","先做「"+Brief(step.task.title,20)+"」的第一小项，写下停在哪里。");
-            Example(1,"没把握","担心第一次做得不好","先试一次，留下草稿，按「"+Brief(step.task.proof,30)+"」检查一个差距。");
+            Example(1,"没把握","担心第一次做得不好","先试一次「"+Brief(step.task.title,20)+"」，留下草稿。对照完成标准，找出一个能改的地方。");
             Example(2,"等别人","对方还没有回复","发出一个具体问题，再把「"+Brief(step.task.title,20)+"」里我能独立做的部分做完。");
             var note=Caption("Rehearsal note","预演保存在这一步，只有实际做完并记录才会前进。",27,Mist,.123f,.20f);
             GoalButton("Save rehearsal","把预案带到行动中",()=>{
