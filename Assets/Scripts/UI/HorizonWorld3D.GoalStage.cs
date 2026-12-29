@@ -43,7 +43,12 @@ namespace Horizon.UI
             goalStage.gameObject.SetActive(false);
             Dispose(goalStage.gameObject);
             goalStage=goalSet=null;
-            if (goalAudio != null) goalAudio.Stop();
+            if(drawPlaying)
+            {
+                drawPlaying=false;
+                goalAudio.Stop();
+                UpdateAudio();
+            }
             WorldCamera.backgroundColor=boardSky;
             if(bloom!=null) bloom.Echo=boardBloom;
             WorldCamera.fieldOfView=boardLens;

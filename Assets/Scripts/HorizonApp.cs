@@ -77,7 +77,7 @@ namespace Horizon
         private void Update()
         {
             if (!Screen.safeArea.Equals(lastSafeArea)) ApplySafeArea();
-            if (!VisualPreferences.Paused && overlay == null && Application.isPlaying) goalTick?.Invoke(Time.unscaledDeltaTime);
+            if (!VisualPreferences.Paused && overlay == null && Application.isPlaying) goalTick?.Invoke(Mathf.Min(.12f,Time.unscaledDeltaTime));
             if (Input.GetKeyDown(KeyCode.Escape)) HandleBack();
             if (backRequested && !busy && overlay == null) { backRequested = false; ShowSettings(); }
             if (!storageNoticeShown && !busy && overlay == null && !string.IsNullOrEmpty(saveStore?.Notice)) ShowStorageNotice();

@@ -67,11 +67,17 @@ namespace Horizon.UI
     }
     public static class MasterHaptics
     {
+        public static void Cue(long duration, int amplitude, PlayerPreferences preferences)
+        { PlayPhrase(new HapticPhrase(new long[] { 0,duration }, new[] { 0,amplitude }), preferences); }
         public static void Play(DomainEvent e, PlayerPreferences preferences)
+        {
+            PlayPhrase(HapticLanguage.For(e.kind, e.tier), preferences);
+        }
+        private static void PlayPhrase(HapticPhrase phrase, PlayerPreferences preferences)
         {
 #if UNITY_ANDROID && !UNITY_EDITOR
             if (!preferences.haptics) return;
-            HapticPhrase phrase = HapticLanguage.For(e.kind, e.tier); if (phrase == null) return;
+            if (phrase == null) return;
             try
             {
                 using (var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))

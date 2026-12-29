@@ -9,12 +9,13 @@ namespace Horizon.UI
         private sealed class ThemeStage
         {
             public Transform Root;
+            public readonly LineRenderer[] Trails=new LineRenderer[2];
             public RevealMotif Motif;
             public System.Action<float,float> Pose;
         }
         private ThemeStage revealSubject;
         private Material trackClay, diagramInk;
-        private static float CloseUp(float age) => 1-ImmersiveMotion.Smooth(age/.37f);
+        private float CloseUp(float age) => age<0?drawMoment.Close:1-ImmersiveMotion.Smooth(age/.37f);
 
         private static Vector3 LastDetail(ThemeStage stage,bool echo)
         {
@@ -31,7 +32,7 @@ namespace Horizon.UI
             return stage.Root.TransformPoint(mark);
         }
 
-        private static void FocusLastDetail(float age,bool echo,RevealMotif motif,
+        private void FocusLastDetail(float age,bool echo,RevealMotif motif,
             Vector3 point,ref Vector3 look,ref Vector3 camera,ref float lens)
         {
             float close=CloseUp(age)*VisualPreferences.Draw.Kick;
@@ -50,13 +51,22 @@ namespace Horizon.UI
             Transform subject=revealSubject.Root;
             subject.localPosition=origin+new Vector3(0,.08f*impulse,.15f*after);
             subject.localScale=Vector3.one*scale*(1+.066f*impulse-.39f*after);
+            if(age<0 && !still) GatherSubject(subject);
+            else subject.localRotation=Quaternion.identity;
             revealSubject.Pose(still?1:Smooth(0,.36f,age),age);
+            FrameTrails(revealSubject,drawMoment.Pose,drawMoment.Echo,still,drawMoment.Beat);
         }
 
         private ThemeStage BuildTheme(Transform parent,RevealTheme theme,bool echo)
         {
             Transform root=Group((echo?"Return of ":"Action • ")+theme.Motif,parent);
             var stage=new ThemeStage {Root=root,Motif=theme.Motif};
+            for(int i=0;i<stage.Trails.Length;i++)
+            {
+                var trail=stage.Trails[i]=CaseRibbon(root,"Gathering arc "+i);
+                trail.positionCount=22;
+                trail.gameObject.SetActive(false);
+            }
             switch(theme.Motif)
             {
                 case RevealMotif.Toast: BuildToast(stage,echo); break;

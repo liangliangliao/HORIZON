@@ -23,14 +23,13 @@ namespace Horizon.Game
         public const float MaterializeAfter=.20f;
         private const float ResultSpacing=2.56f;
 
-        public readonly float PoseTime, Rest, Release, Assembly, ReaderLoad;
+        public readonly float PoseTime, Rest, Release, Assembly;
         public RecordedEchoStory(float pose, int count)
         {
             PoseTime=pose;
             Rest=Ease(SettleFor(count),DurationFor(count)-.22f,pose);
             Release=Ease(0,.11f,pose)*(1-Ease(.15f,.69f,pose));
             Assembly=.58f*Ease(.04f,.37f,pose)+.42f*Ease(.37f,1.12f,pose);
-            ReaderLoad=.76f*(1-Ease(0,.15f,pose));
         }
 
         public static float ResultTurnAt(int slot,int count) => PrizeAt+ResultSpacing*Math.Min(slot,Math.Max(0,count-1));
@@ -63,16 +62,22 @@ namespace Horizon.Game
     // revealed by the existing receipt clock. Never use the count as a multiplier.
     public readonly struct PrizeFlight
     {
-        public readonly float Time, Age, Title, ScorePulse, HitAge;
+        public readonly float Time, Age, Charge, Beat, Title, ScorePulse, HitAge;
         public readonly int Gains;
         public readonly bool Echo, Still;
-        public PrizeFlight(float seconds,bool echo,int gains,bool still)
+        public PrizeFlight(float age,bool echo,int gains,bool still)
+            :this(new RevealMoment(age+RevealRhythm.Impact(echo),echo),gains,still) {}
+
+        public PrizeFlight(RevealMoment moment,int gains,bool still)
         {
-            Echo=echo;
+            bool echo=Echo=moment.Echo;
             Still=still;
-            float age=Math.Max(0,seconds);
-            Age=Time=age;
-            Gains=Math.Max(0,gains);
+            float age=Age=moment.Age;
+            float seconds=age;
+            Time=moment.Pose;
+            Charge=moment.Charge;
+            Beat=moment.Beat;
+            Gains=age<0?0:Math.Max(0,gains);
             float first=echo?RecordedEchoStory.RevealAt:PracticeRewardCinematic.GainTime;
             Title=still?0:ImmersiveMotion.Smooth(age/.14f)*(1-ImmersiveMotion.Smooth((seconds-first+.38f)/.33f));
             float hit=seconds-first;

@@ -24,6 +24,9 @@ namespace Horizon.Game
         public readonly int[] Axes;
         public bool Echo => Phase != GoalReveal.Immediate;
         public int Items => Amounts.Length;
+        public float Impact => RevealRhythm.Impact(Echo);
+        public float FilmDuration => Impact+Duration;
+        // Duration, Shown, Contact and Readout all use seconds since impact.
         public float Duration => Echo ? RecordedEchoStory.DurationFor(Items) : PracticeRewardCinematic.Duration;
         public float Seed => (Index + 1) * .381966f % 1;
 

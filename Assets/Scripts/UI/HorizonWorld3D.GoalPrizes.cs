@@ -20,8 +20,6 @@ namespace Horizon.UI
         private Material caseEffectMaterial;
         private ScenicEnergy energy;
         private float drawSeed,previousDrawTime;
-        private AudioClip drawStrike,drawChime;
-        private AudioSource goalAudio;
         private Material rayMaterial;
         private int[] prizeAxes;
 
@@ -41,14 +39,16 @@ namespace Horizon.UI
                 materials.Add(caseEffectMaterial);
                 rayMaterial=new Material(Resources.Load<Shader>("HorizonPracticeRays"));
                 materials.Add(rayMaterial);
-                goalAudio=gameObject.AddComponent<AudioSource>();
-                goalAudio.playOnAwake=false;
-                drawStrike=LoadRevealRecording("RevealStrike");
-                drawChime=LoadRevealRecording("RevealChime");
+                PrepareDrawSounds();
             }
+            SetDrawCues(draw);
+            drawPlaying=true;
+            UpdateAudio();
             var theme=RevealTheme.From(draw);
             if(draw.Echo) BuildArchive(draw,films,theme);
             else BuildDay(draw,films,theme);
+            for(int i=0;i<inwardBeams.Length;i++)
+                inwardBeams[i]=CaseRibbon(goalStage,"Inward light "+i);
             return theme;
         }
 
@@ -70,17 +70,14 @@ namespace Horizon.UI
             return ribbon;
         }
 
-        public Vector2 SampleRewardDraw(RevealReceipt draw,float age,EnergyRelease release,bool still)
+        public Vector2 SampleRewardDraw(RevealReceipt draw,RevealMoment moment,EnergyRelease release,bool still,bool replay)
         {
-            Vector3 seam=draw.Echo?SampleArchive(draw,age,release,still):SampleDay(age,release,still);
-            if(!still && preferences.sound && draw.Items>0)
-            {
-                if(previousDrawTime<0 && drawStrike!=null) goalAudio.PlayOneShot(drawStrike,.63f);
-                for(int i=0;i<draw.Items;i++)
-                    if(previousDrawTime<draw.Contact(i) && age>=draw.Contact(i) && drawChime!=null)
-                        goalAudio.PlayOneShot(drawChime,.62f);
-            }
-            previousDrawTime=age;
+            drawMoment=moment;
+            Vector3 seam=draw.Echo?SampleArchive(draw,moment.Age,release,still):SampleDay(moment.Age,release,still);
+            SampleRewardChargeBeams(inwardBeams,goalStage.InverseTransformPoint(seam),GatherTint,
+                still || moment.Held?0:moment.Charge,moment.Pose,drawSeed);
+            SampleDrawSound(draw,moment,still,replay);
+            previousDrawTime=moment.Time;
             return WorldCamera.WorldToViewportPoint(seam);
         }
     }

@@ -11,6 +11,9 @@ namespace Horizon.UI
         private Transform echoImprint;
         private Renderer echoFire,echoCore;
         private Color echoTint;
+        private readonly Transform[] echoGuideFlags=new Transform[3];
+        private readonly Renderer[] echoGuideTips=new Renderer[3];
+        private static readonly Vector3 EchoStart=new Vector3(-.55f,1.40f,2.13f);
         private readonly Transform[] echoJaws=new Transform[2];
 
         private Material ArchiveMaterial(Color color,float metal,float roughness)
@@ -79,10 +82,10 @@ namespace Horizon.UI
                 Soft(guide,"Guide bearing",Vector3.zero,new Vector3(.19f,.07f,.15f),bronze);
                 Transform flag=Group("Echo contact flag "+(i+1),guide);
                 flag.localPosition=new Vector3(0,.027f,0);
-                flag.localRotation=Quaternion.Euler(-21,0,0);
+                echoGuideFlags[i]=flag;
                 Soft(flag,"Guide lever",new Vector3(0,.009f,.078f),new Vector3(.09f,.028f,.165f),enamel);
-                Soft(flag,"Glass guide tip",new Vector3(0,.024f,.147f),
-                    new Vector3(.080f,.025f,.062f),indicator);
+                echoGuideTips[i]=Soft(flag,"Glass guide tip",new Vector3(0,.024f,.147f),
+                    new Vector3(.080f,.025f,.062f),indicator).GetComponent<Renderer>();
             }
             Transform echoLeaves=Group("Opening reader leaves",echoArrivalMark);
             for(int i=0;i<echoJaws.Length;i++)
@@ -174,19 +177,44 @@ namespace Horizon.UI
             return slot;
         }
 
+        private static Vector3 EchoPath(float progress) =>
+            Vector3.Lerp(EchoStart,EchoArrival,progress)+new Vector3(0,.46f,-.09f)*Mathf.Sin(Mathf.PI*progress);
+
+        private void SampleEchoGuides(float pose,RecordedEchoStory story,bool still)
+        {
+            Color copper=new Color(.98f,.53f,.20f);
+            for(int i=0;i<echoGuideFlags.Length;i++)
+            {
+                float age=pose-RevealRhythm.At(i,true);
+                float step=still?1:Smooth(0,.115f,age);
+                float spring=still?0:ImmersiveMotion.Punch(age-.05f,.23f);
+                echoGuideFlags[i].localRotation=Quaternion.Euler(-43*step-14*spring,0,0);
+                EchoIndicator(echoGuideTips[i],Color.Lerp(echoTint,copper,i*.5f),step*(.39f+.95f*spring)*(1-.66f*story.Assembly));
+            }
+        }
+
         private Vector3 SampleArchive(RevealReceipt draw,float age,EnergyRelease release,bool still)
         {
             int results=draw.Items;
             float pose=age,settle=RecordedEchoStory.SettleFor(results);
             var story=new RecordedEchoStory(pose,results);
-            echoImprint.localScale=Vector3.one*.21f*(1-.37f*story.Assembly);
+            float clock=drawMoment.Pose;
+            // The previous record arrives on the reader before the first
+            // guide locks. It folds out of the way of the opening leaves.
+            float seat=Smooth(.42f,2.14f,clock);
+            Vector3 folio=EchoPath(Smooth(.36f,1.81f,clock));
+            echoImprint.localPosition=folio;
+            echoImprint.localScale=Vector3.one*(1-.79f*Smooth(.71f,1.69f,clock))*(1-.37f*story.Assembly);
+            echoImprint.localRotation=Quaternion.Euler(-52*(1-seat),-13+28*seat,9*(1-seat));
+            SampleEchoGuides(clock,story,still);
             for(int i=0;i<echoJaws.Length;i++)
             {
-                float tilt=5+27*story.ReaderLoad+84*story.Assembly+14*story.Release;
+                float unlock=Smooth(RevealRhythm.At(i+1,true),RevealRhythm.At(i+1,true)+.29f,clock);
+                float tilt=5*unlock+27*drawMoment.Load+84*story.Assembly+14*story.Release;
                 echoJaws[i].localRotation=Quaternion.Euler(0,0,i==0?tilt:-tilt);
             }
-            Vector3 mount=EchoArrival+new Vector3(0,.104f,-.251f);
-            FrameTheme(mount,age,still,.80f);
+            Vector3 mount=Vector3.Lerp(folio,EchoArrival,seat)+new Vector3(0,.104f,-.251f);
+            FrameTheme(mount,age,still,.8f*Smooth(.55f,1.74f,clock));
             // The original two mounts left room for a book. The middle mount
             // of a three-part finale falls directly behind that same book.
             float shelve=Smooth(1.85f,2.72f,age);
@@ -194,17 +222,18 @@ namespace Horizon.UI
             Vector3 mark=echoTrace.InverseTransformPoint(LastDetail(revealSubject,true));
             Vector3 echoChargeOrigin=Vector3.Lerp(mount+Vector3.up*.251f,mark,still?0:CloseUp(age));
             PoseEchoSubjects(story,still);
-            float earnest=still?0:story.ReaderLoad*(1-Smooth(.02f,.44f,age));
+            float lean=still?0:Smooth(.32f,1.28f,clock)*(1-Smooth(1.66f,2.39f,clock));
+            float earnest=still?0:drawMoment.Load*(1-Smooth(.02f,.44f,age));
             float observe=still?0:Smooth(.78f,1.39f,age)*(1-Smooth(settle,draw.Duration,pose));
-            var feet=new Vector3(-.60f+.09f*earnest-.13f*story.Release,0,2.77f-.12f*earnest+.13f*story.Release-.11f*observe);
-            Pose(rewardActor,feet,-21-26*earnest-13*observe,.71f*earnest+.71f*story.Release,0,
-                13*story.Release-6*observe,story.Release*.64f);
+            var feet=new Vector3(-.60f+.16f*lean+.09f*earnest-.13f*story.Release,0,2.77f-.24f*lean-.12f*earnest+.13f*story.Release-.11f*observe);
+            Pose(rewardActor,feet,-21-26*earnest-13*observe,Mathf.Max(.72f*lean,.71f*earnest)+.71f*story.Release,0,
+                13*story.Release-6*observe-9*lean,story.Release*.64f);
             int focus=EchoFocus(pose,results);
             float resultAge=pose-RecordedEchoStory.ResultTurnAt(focus,results);
             float leave=focus+1<results?Smooth(1.92f,2.27f,resultAge):Smooth(settle-.20f,settle+.58f,pose);
             float prize=still || results==0?0:Smooth(-.18f,.41f,resultAge)*(1-leave);
             float impact=still || results==0?0:Smooth(0,.31f,age)*(1-Smooth(1.23f,2.18f,age));
-            Vector3 device=EchoArrival;
+            Vector3 device=Vector3.Lerp(folio,EchoArrival,seat);
             Vector3 hero=mount;
             if(results>0)
             {
@@ -224,11 +253,11 @@ namespace Horizon.UI
             movieLight.range=4.4f;
             movieLight.color=Color.Lerp(Color.Lerp(echoTint,EchoGold,impact),
                 new Color(1f,.87f,.71f),prize);
-            movieLight.intensity=.11f+(.97f*release.Flash+.56f*release.Fire)*VisualPreferences.Draw.Light+.37f*prize;
+            movieLight.intensity=.11f+(drawMoment.Held?.04f:.38f)*drawMoment.Charge+(.97f*release.Flash+.56f*release.Fire)*VisualPreferences.Draw.Light+.37f*prize;
             if(bloom!=null) bloom.Echo=still || SystemInfo.graphicsShaderLevel<35?0:(.065f*release.Flash+.069f*release.Fire)*VisualPreferences.Draw.Light;
 
             bool wide=still;
-            float forward=wide?0:1;
+            float forward=wide?0:.46f*Smooth(.64f,1.57f,clock)+.54f*Smooth(1.70f,RevealRhythm.Hold(true),clock);
             float back=wide?0:Smooth(settle-.16f,draw.Duration-.32f,pose);
             float aspect=Mathf.Max(.30f,Mathf.Min(.58f,WorldCamera.aspect));
             float distance=Mathf.Max(3.0f,1.64f/aspect)+.53f*back-.75f*forward+.68f*impact*VisualPreferences.Draw.Kick+(wide?.78f:0);
@@ -240,10 +269,11 @@ namespace Horizon.UI
             Vector3 camera=look+new Vector3(Mathf.Lerp(-.53f,.22f,forward),.87f-.22f*forward+.12f*back,-distance);
             if(!wide)
             {
-                float focusOnAction=(1-Smooth(.01f,.43f,age));
+                float focusOnAction=seat*(1-Smooth(.01f,.43f,age));
                 Vector3 shift=new Vector3((mount.x-look.x)*focusOnAction,.286f*focusOnAction,0);
                 look+=shift;
                 camera+=shift;
+                GatherCamera(ref camera,ref lens);
                 FocusLastDetail(pose,true,revealSubject.Motif,mark,ref look,ref camera,ref lens);
             }
             if(!wide && prize>0)
@@ -263,7 +293,8 @@ namespace Horizon.UI
             WorldCamera.transform.LookAt(echoTrace.TransformPoint(look));
             float spread=Smooth(0,.85f,age);
             Vector3 worldSeat=echoTrace.TransformPoint(Vector3.Lerp(echoChargeOrigin,EchoArrival,Smooth(.10f,1.12f,age)));
-            SampleScenicEnergy(energy,worldSeat,1.101f,EchoGold,0,release,drawSeed);
+            SampleScenicEnergy(energy,worldSeat,1.101f,age<0?GatherTint:EchoGold,
+                drawMoment.Held?0:.71f*drawMoment.Charge,release,drawSeed);
             echoFire.transform.localPosition=EchoArrival+new Vector3(.018f,.33f+spread*.48f,.42f);
             echoFire.transform.rotation=WorldCamera.transform.rotation*Quaternion.Euler(0,-13,-18);
             echoFire.transform.localScale=new Vector3(.89f+spread*.99f,1.09f+spread*.82f,1);

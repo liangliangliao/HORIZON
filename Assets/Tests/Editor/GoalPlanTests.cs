@@ -167,6 +167,81 @@ namespace Horizon.Tests
             { last=request;return Task.FromResult(result); }
         }
 
+        [TestCase(false,7.20f,1.25f,2.51f,3.67f)]
+        [TestCase(true,8f,1.81f,2.98f,4.15f)]
+        public void FirstThreeContactsRecoilThenAccelerateWithoutShowingResults(
+            bool echo,float impact,float a,float b,float c)
+        {
+            Assert.AreEqual(impact,RevealRhythm.Impact(echo));
+            int i=0;
+            foreach(float at in new[]{a,b,c}) Assert.AreEqual(at,RevealRhythm.At(i++,echo),.0001);
+            Assert.AreEqual(1,RevealRhythm.Breath(c+.58f,echo),.001);
+            Assert.Less(RevealRhythm.Charge(c+.58f,echo),RevealRhythm.Charge(c,echo)*.5f);
+            float interval=2;
+            for(i=3;i<8;i++)
+            {
+                float at=RevealRhythm.At(i,echo);
+                Assert.Less(at-RevealRhythm.At(i-1,echo),interval);
+                interval=at-RevealRhythm.At(i-1,echo);
+                Assert.Greater(RevealRhythm.Peak(at,echo),.5f);
+            }
+            for(i=0;i<impact*100;i++)
+            {
+                var moment=new RevealMoment(i*.01f,echo);
+                var score=new PrizeFlight(moment,6,false);
+                Assert.AreEqual(0,score.Gains);
+                Assert.AreEqual(0,score.Title);
+                Assert.AreEqual(0,score.ScorePulse);
+                Assert.AreEqual(0,EnergyRelease.SampleScenic(moment.Age,1).Flash);
+                Assert.AreEqual(0,EnergyRelease.SampleRecordedEcho(moment.Age).Fire);
+            }
+            Assert.Greater(new PrizeFlight(new RevealMoment(impact+.15f,echo),2,false).Title,.99f);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void FocusIsRateLimitedAndCannotMoveThePauseOrTheImpact(bool echo)
+        {
+            float impact=RevealRhythm.Impact(echo);
+            Assert.False(new RevealMoment(.35f,echo).CanFocus(-10));
+            Assert.False(new RevealMoment(1.59f,echo).CanFocus(1));
+            Assert.True(new RevealMoment(1.61f,echo).CanFocus(1));
+            var tap=new RevealMoment(1.15f,echo,1);
+            Assert.Greater(tap.Charge,new RevealMoment(1.15f,echo).Charge);
+            Assert.AreEqual(1,tap.Focus,.001f);
+            var pause=new RevealMoment(impact-.39f,echo,impact-.6f);
+            var last=new RevealMoment(impact-.001f,echo,impact-.6f);
+            Assert.True(pause.Held && last.Held);
+            Assert.False(last.CanFocus(-10));
+            Assert.AreEqual(0,last.Focus);
+            Assert.AreEqual(0,last.Beat);
+            Assert.AreEqual(pause.Pose,last.Pose);
+            Assert.AreEqual(pause.Charge,last.Charge);
+            Assert.AreEqual(pause.Load,last.Load);
+            Assert.AreEqual(1,last.Close);
+            var strike=new RevealMoment(impact,echo);
+            Assert.False(strike.Gathering || strike.Held);
+            Assert.AreEqual(0,strike.Age);
+            Assert.AreEqual(0,strike.Charge);
+        }
+
+        [TestCase(false,"Today")]
+        [TestCase(true,"Return")]
+        public void OriginalAirAndContactEffectsStopForTheWholeSilentCloseUp(bool echo,string clip)
+        {
+            var data=File.ReadAllBytes(Path.Combine("Assets","Resources","Reveal"+clip+".bytes"));
+            var samples=RevealSoundtrack.Gather(echo,RevealSoundtrack.Decode(data));
+            int hold=RevealSoundtrack.SampleAt(RevealRhythm.Hold(echo));
+            Assert.AreEqual(8820,samples.Length-hold);
+            Assert.IsTrue(samples.Skip(hold).All(v=>v==0));
+            Assert.IsTrue(samples.All(v=>Math.Abs(v)<1));
+            for(int i=0;i<8;i++)
+            {
+                int hit=RevealSoundtrack.SampleAt(RevealRhythm.At(i,echo));
+                Assert.Greater(samples.Skip(hit).Take(1000).Max(v=>Math.Abs(v)),.035f);
+            }
+        }
+
         [TestCase(AIProvider.AzureOpenAI,AIConnection.Direct)]
         [TestCase(AIProvider.DeepSeek,AIConnection.Direct)]
         [TestCase(AIProvider.DeepSeek,AIConnection.Gateway)]

@@ -126,7 +126,21 @@ namespace Horizon.Tests
             Call("ContinueRun");
             Assert.NotNull(GameObject.Find("Case energy effects"));
             Assert.IsTrue(Get<bool>("busy"));
-            Get<Action<float>>("goalTick")(PracticeRewardCinematic.Duration);
+            var tick=Get<Action<float>>("goalTick");
+            tick(.91f);
+            Tap("Focus reward charge");
+            tick(.14f);
+            Assert.IsTrue(GameObject.Find("Gathering arc 0").activeInHierarchy);
+            Assert.IsNull(GameObject.Find("Revealed gain count"));
+            Assert.AreEqual(0,archive.pendingFeedback.drawsSeen);
+            tick(RevealRhythm.Hold(false)-1.05f+.08f);
+            Assert.IsNull(GameObject.Find("Focus reward charge"));
+            Assert.IsNull(GameObject.Find("Gathering arc 0"));
+            Assert.IsNull(GameObject.Find("Revealed gain count"));
+            Assert.AreEqual(0,archive.pendingFeedback.drawsSeen);
+            tick(.53f);
+            Assert.NotNull(GameObject.Find("Revealed gain count"));
+            tick(PracticeRewardCinematic.Duration);
             Assert.AreEqual(1,save.Load().pendingFeedback.drawsSeen);
             yield return new WaitForSecondsRealtime(.4f);
             Tap("Replay life draw");
@@ -153,7 +167,7 @@ namespace Horizon.Tests
 
         private IEnumerator Capture()
         {
-            const int width=432, height=768, fps=12;
+            const int width=360, height=640, fps=12;
             var canvas=root.GetComponentInParent<Canvas>();
             var output=new RenderTexture(width,height,24);output.Create();
             var pixels=new Texture2D(width,height,TextureFormat.RGB24,false);
@@ -167,6 +181,9 @@ namespace Horizon.Tests
             Directory.CreateDirectory(visuals);Directory.CreateDirectory(frames);
             yield return null;yield return null;
             int frame=0;
+            // The software render may take several minutes. Keep the effects
+            // on the game clock, including exactly 8,820 silent samples per cut.
+            var soundtrack=new System.Collections.Generic.List<short>();
             byte[] Read()
             {
                 Canvas.ForceUpdateCanvases();
@@ -187,15 +204,35 @@ namespace Horizon.Tests
                 Assert.Greater(png.Length,5000,id);
                 File.WriteAllBytes(Path.Combine(visuals,"8g-"+id+".png"),png);
             }
-            IEnumerator Movie(float duration,Action<float> advance)
+            IEnumerator Movie(float duration,Action<float> advance,bool reveal=false)
             {
                 Prepare();
-                for(int k=0;k<Mathf.CeilToInt(duration*fps);k++)
+                int framesInShot=Mathf.CeilToInt(duration*fps);
+                int samples=RevealSoundtrack.SampleAt((frame+framesInShot)/(float)fps)-soundtrack.Count;
+                if(reveal)
+                {
+                    var pcm=world.CaptureDrawSound(samples);
+                    Assert.IsTrue(pcm.Any(v=>Mathf.Abs(v)>.02f));
+                    foreach(var v in pcm) soundtrack.Add((short)Mathf.RoundToInt(Mathf.Clamp(v,-1,1)*32767));
+                }
+                else soundtrack.AddRange(new short[samples]);
+                for(int k=0;k<framesInShot;k++)
                 {
                     if(k>0)advance(1f/fps);
                     File.WriteAllBytes(Path.Combine(frames,"frame-"+frame++.ToString("0000")+".png"),Read());
                     if(k%12==0)yield return null;
                 }
+            }
+            void DrawStills(string id,RevealReceipt draw,Action<float> tick)
+            {
+                float third=RevealRhythm.At(2,draw.Echo);
+                tick(third);Still(id+"-gather");
+                tick(draw.Impact-.20f-third);Still(id+"-hold");
+                Assert.IsNull(GameObject.Find("Revealed gain count"));
+                Assert.IsNull(GameObject.Find("Focus reward charge"));
+                tick(.57f);Still(id+"-impact");
+                tick(2.64f);Still(id+"-slot");
+                tick(draw.Life?draw.Duration-3.41f:draw.Duration);Still(id+"-receipt");
             }
             try
             {
@@ -237,12 +274,10 @@ namespace Horizon.Tests
                     var receipt=new GoalReceipt(plan,plan.Count-1,phase);
                     Call("PlayGoalReveal",plan,receipt.Index,phase,true,(Action)(()=>{}));
                     var tick=Get<Action<float>>("goalTick");Set("goalTick",null);
-                    tick(.37f);Still(phase+"-impact");
-                    tick(2.64f);Still(phase+"-slot");
-                    tick(receipt.Duration);Still(phase+"-receipt");
+                    DrawStills(phase.ToString(),receipt,tick);
                     Call("PlayGoalReveal",plan,receipt.Index,phase,true,(Action)(()=>{}));
                     tick=Get<Action<float>>("goalTick");Set("goalTick",null);
-                    yield return Movie(receipt.Duration,tick);
+                    yield return Movie(receipt.FilmDuration,tick,true);
                     Assert.AreEqual(GoalReveal.None,archive.goals.pending);
                     yield return null;
                 }
@@ -254,14 +289,12 @@ namespace Horizon.Tests
                     var draw=new RevealReceipt(record,0);
                     Call("PlayDraw",draw,false,"","",(Action)(()=>{}));
                     var tick=Get<Action<float>>("goalTick");Set("goalTick",null);
-                    tick(.37f);Still("life-"+kind+"-impact");
-                    tick(2.64f);Still("life-"+kind+"-slot");
-                    tick(draw.Duration-.4f-3.01f);Still("life-"+kind+"-receipt");
+                    DrawStills("life-"+kind,draw,tick);
                     Assert.NotNull(GameObject.Find(draw.Echo?"ArchiveReader":"Action surface"));
                     if(draw.Echo) Assert.NotNull(GameObject.Find("ArchiveReader").GetComponentInChildren<MeshRenderer>());
                     Call("PlayDraw",draw,false,"","",(Action)(()=>{}));
                     tick=Get<Action<float>>("goalTick");Set("goalTick",null);
-                    yield return Movie(draw.Duration,tick);
+                    yield return Movie(draw.FilmDuration,tick,true);
                 }
 
                 Call("ShowGoals");Tap("All goals");Tap("Select goal 0");
@@ -288,11 +321,14 @@ namespace Horizon.Tests
                     Advance(0);
                     yield return Movie(1.4f,Advance);
                 }
+                string audioPath=Path.Combine(visuals,"GoalEffects.pcm");
+                using(var audio=new BinaryWriter(File.Create(audioPath)))
+                    foreach(short sample in soundtrack) audio.Write(sample);
                 string encoder=Path.GetFullPath("tools/media/ffmpeg");
                 if(File.Exists(encoder))
                 {
                     var start=new System.Diagnostics.ProcessStartInfo(encoder,
-                        $"-v error -y -framerate {fps} -i \"{frames}/frame-%04d.png\" -frames:v {frame} -c:v libx264 -threads 2 -preset fast -pix_fmt yuv420p -movflags +faststart \"{visuals}/GoalFilms.mp4\"")
+                        $"-v error -y -framerate {fps} -i \"{frames}/frame-%04d.png\" -f s16le -ar 22050 -ac 1 -i \"{audioPath}\" -frames:v {frame} -c:a aac -b:a 96k -c:v libx264 -threads 2 -preset fast -pix_fmt yuv420p -movflags +faststart \"{visuals}/GoalFilms.mp4\"")
                         {UseShellExecute=false,CreateNoWindow=true};
                     using(var process=System.Diagnostics.Process.Start(start))
                     {

@@ -1,4 +1,4 @@
-// Post-impact renderer extracted from HORIZON c283f7f. See docs/GOAL_STUDIO.md.
+// Anticipation and reveal renderer extracted from HORIZON c283f7f. See docs/GOAL_STUDIO.md.
 using Horizon.Game;
 using UnityEngine;
 using UnityEngine.UI;
@@ -113,19 +113,74 @@ namespace Horizon.UI
             Rect bounds=rectTransform.rect;
             width=bounds.width; height=bounds.height;
             origin=bounds.min+Vector2.Scale(anchor,bounds.size);
-            if(frame.Gains>0) DrawScore(bounds);
+            if(frame.Age<0) DrawGather();
+            else if(frame.Gains>0) DrawScore(bounds);
             buffer=null;
+        }
+
+        private void DrawGather()
+        {
+            float t=frame.Time;
+            float fade=Ease(.12f,.74f,t)*(1-Ease(RevealRhythm.Hold(frame.Echo)-.27f,RevealRhythm.Hold(frame.Echo),t));
+            if(fade<=0) return;
+            float q=frame.Charge,beat=frame.Beat;
+            Color hue=Color.Lerp(accent,Sun,Ease(.46f,1,q));
+            int count=Mathf.RoundToInt((32+66*q)*tuning.Sparks);
+            float travel=t*(.51f+.14f*t);
+            for(int i=0;i<count;i++)
+            {
+                float phase=Mathf.Repeat(i*.6180339f+seed+travel*(.32f+.034f*(i%8)),1);
+                float a=i*2.39996f+seed*6.28f+(i%2==0?1:-1)*(.47f*phase+t*.24f);
+                float r=.102f+(1-phase*phase)*(.38f+.13f*(i%5));
+                Vector2 ray=Dir(a);
+                Vector2 head=origin+width*r*ray;
+                float power=fade*Ease(0,.22f,phase)*(1-Ease(.87f,1,phase))*(.44f+.47f*q+.24f*beat);
+                Color tint=i%3==0?WhiteGold:hue;
+                Beam(head,head+ray*width*(.026f+.14f*q)*phase,width*(.0014f+.0026f*q),0,Fade(tint,power),Fade(hue,0));
+                if(i%4==0) Glint(head,.009f+.023f*phase,hue,power);
+            }
+
+            // Four opposed pairs close around the action without revealing the amount.
+            float intensity=fade*Mathf.Min(tuning.Light,1.36f);
+            if(intensity<=0) return;
+            for(int i=0;i<RevealRhythm.Count;i++)
+            {
+                float at=RevealRhythm.At(i,frame.Echo);
+                float land=Ease(at-(i<3?.63f:i<6?.33f:.16f),at,t);
+                if(land<=0) continue;
+                float hit=1-Ease(at,at+.41f,t);
+                float a=(i%2==0?1:-1)*(1.34f-(i/2)*.383f)+(1-land)*1.07f;
+                Vector2 ray=new Vector2(Mathf.Sin(a),-Mathf.Cos(a));
+                float radius=(.392f-.076f*q+.31f*(1-land)-.105f*RevealRhythm.CloseUp(t,frame.Echo))*width;
+                var p=origin+ray*radius;
+                var tint=Color.Lerp(hue,WhiteGold,hit*.76f);
+                float strength=land*intensity;
+                for(int k=0;k<2;k++)
+                {
+                    Vector2 prev=p;
+                    for(int j=1;j<=11;j++)
+                    {
+                        float v=j/11f;
+                        float angle=a+(k*2-1)*v*(.215f+.29f*hit);
+                        Vector2 next=origin+new Vector2(Mathf.Sin(angle),-Mathf.Cos(angle))*(radius+.02f*v*width);
+                        Beam(prev,next,width*(.0037f+.006f*hit)*(1.1f-v),width*.004f*(1-v),
+                            Fade(tint,strength*(1.1f-v)),Fade(hue,strength*(1-v)));
+                        prev=next;
+                    }
+                }
+                Glint(p,.041f+.06f*hit,tint,strength);
+            }
         }
 
         private void DrawScore(Rect bounds)
         {
             float age=frame.Age;
             float shown=frame.Echo?RecordedEchoStory.RevealAt:PracticeRewardCinematic.GainTime;
-            float next=frame.Time-shown;
+            float next=frame.Age-shown;
             float pulse=frame.ScorePulse;
             float change=Ease(-.54f,-.06f,next);
             float rest=frame.Echo?RecordedEchoStory.SettleFor(frame.Gains):PracticeRewardCinematic.CostTime;
-            float energy=1-.86f*Ease(rest-.25f,rest+.39f,frame.Time);
+            float energy=1-.86f*Ease(rest-.25f,rest+.39f,frame.Age);
             bool tall=frame.Echo && frame.Gains>2;
             float center=frame.Echo?(tall?.3275f:.358f):.406f;
             Vector2 score=bounds.min+Vector2.Scale(bounds.size,new Vector2(.5f,Mathf.Lerp(.4f,center,change)));

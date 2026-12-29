@@ -41,6 +41,11 @@ namespace Horizon.UI
                 else WorldCamera.enabled = pausedCameraWasEnabled;
             }
             paused = value;
+            if(drawPlaying)
+            {
+                if(paused) goalAudio.Pause();
+                else goalAudio.UnPause();
+            }
             foreach (HorizonActor actor in GetComponentsInChildren<HorizonActor>(true))
                 actor.MotionRate = value ? 0 : 1;
             UpdateAudio();
@@ -48,9 +53,9 @@ namespace Horizon.UI
 
         private void UpdateAudio()
         {
-            if (audioSource != null) audioSource.mute = paused || !preferences.sound;
+            if (audioSource != null) audioSource.mute = drawPlaying || paused || !preferences.sound;
             if (goalAudio != null) goalAudio.mute = paused || !preferences.sound;
-            if (ambience != null) ambience.mute = paused || !preferences.sound || !preferences.ambience;
+            if (ambience != null) ambience.mute = drawPlaying || paused || !preferences.sound || !preferences.ambience;
         }
     }
 }

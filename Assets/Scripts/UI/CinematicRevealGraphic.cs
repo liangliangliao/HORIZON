@@ -1,4 +1,3 @@
-// Post-impact renderer extracted from HORIZON c283f7f. See docs/GOAL_STUDIO.md.
 using Horizon.Game;
 using UnityEngine;
 using UnityEngine.UI;
@@ -21,10 +20,10 @@ namespace Horizon.UI
             return graphic;
         }
 
-        public void Sample(float age, EnergyRelease release, float seed, Vector2 origin, bool echo, bool reduced)
+        public void Sample(float age, float charge, EnergyRelease release, float seed, Vector2 origin, bool echo, bool reduced)
         {
             float power = VisualPreferences.Draw.Light;
-            bool visible = power > .001f && !reduced && (release.Flash + release.Fire + release.Wave > .004f);
+            bool visible = power > .001f && !reduced && (charge > .004f || release.Flash + release.Fire + release.Wave > .004f);
             if (!visible)
             {
                 Clear();
@@ -37,7 +36,13 @@ namespace Horizon.UI
                 field = new Material(shader);
                 material = field;
             }
-            field.SetVector("_Cue", new Vector4(age, 0, seed, rectTransform.rect.width / Mathf.Max(1, rectTransform.rect.height)));
+            if(age<0)
+            {
+                float clock=age+RevealRhythm.Impact(echo);
+                field.SetVector("_Focus",new Vector4(RevealRhythm.CloseUp(clock,echo),RevealRhythm.Breath(clock,echo),
+                    age>=-RevealRhythm.Silence-.0001f?1:0,RevealRhythm.Silence));
+            }
+            field.SetVector("_Cue", new Vector4(age, charge, seed, rectTransform.rect.width / Mathf.Max(1, rectTransform.rect.height)));
             field.SetVector("_Energy", new Vector4(release.Flash, release.Fire, release.Wave, echo ? 1 : 0));
             field.SetVector("_Origin", new Vector4(origin.x, origin.y, EnergyRelease.WaveTravel(age), (echo ? .86f : 1) * power));
             if (!gameObject.activeSelf) gameObject.SetActive(true);

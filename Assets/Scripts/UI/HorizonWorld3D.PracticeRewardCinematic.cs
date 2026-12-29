@@ -100,13 +100,14 @@ namespace Horizon.UI
             float prizeAge=age-PracticeRewardCinematic.PrizeTime;
             float detail=reduced || caseGainCount==0?0:Smooth(.02f,.45f,prizeAge)*(1-Smooth(1.97f,2.92f,prizeAge));
             FrameTheme(caseRest,age,reduced,1);
-            float lean=reduced?0:1-Smooth(0,.11f,age);
+            float lean=reduced?0:Smooth(.29f,1.24f,drawMoment.Pose)*(1-Smooth(0,.11f,age));
             float recoil=reduced || caseGainCount==0?0:Smooth(.021f,.15f,age)*(1-Smooth(.24f,.61f,age));
             float approach=reduced?0:Smooth(.66f,1.47f,age);
             var feet=new Vector3(-.58f+.21f*lean-.21f*recoil+.13f*approach,0,.49f-.30f*lean+.31f*recoil-.05f*approach);
             Pose(rewardActor,feet,-26+16*recoil,lean*.8f+.65f*approach,0,-11*lean+15*recoil,lean*.4f+recoil);
             Vector3 center=actionTable.TransformPoint(caseRest+new Vector3(.01f,.33f,-.065f));
-            float push=reduced?0:1;
+            float push=reduced?0:.65f*Smooth(.32f,1.45f,drawMoment.Pose)+
+                .35f*Smooth(RevealRhythm.At(1,false),RevealRhythm.Hold(false)-.12f,drawMoment.Pose);
             float pull = reduced ? 0 : .84f*Smooth(.04f,.31f,age)+.16f*Smooth(.59f,1.26f,age);
             float kick = reduced ? 0 : VisualPreferences.Draw.Kick * Smooth(0,.065f,age)*(1-Smooth(.072f,.28f,age));
             float lens = 45 - 7 * push * (1 - pull) + 2.8f*kick;
@@ -119,6 +120,7 @@ namespace Horizon.UI
             look.x+=.212f*push*(1-pull);
             Vector3 camera=look+new Vector3(side,
                 .94f-.43f*push+.47f*pull,-distance);
+            GatherCamera(ref camera,ref lens);
             Vector3 mark=LastDetail(revealSubject,false);
             if(!reduced) FocusLastDetail(age,false,revealSubject.Motif,mark,ref look,ref camera,ref lens);
             for(int axis=0;axis<prizePieces.Length;axis++)
@@ -154,7 +156,7 @@ namespace Horizon.UI
         private void SamplePracticeCaseLight(float elapsed,EnergyRelease release,Vector3 seam,float detail,bool reduced,bool low)
         {
             float seed=drawSeed;
-            Color light=new Color(1,.51f,.16f);
+            Color light=elapsed<0?GatherTint:new Color(1,.51f,.16f);
             float contact=0;
             for(int i=0;i<caseGainCount;i++)
                 contact=Mathf.Max(contact,ImmersiveMotion.Punch(elapsed-PracticeRewardCinematic.LandingTime-i*PracticeRewardCinematic.ObjectSpacing,.23f));
@@ -166,10 +168,10 @@ namespace Horizon.UI
             caseLight.transform.localPosition=key;
             caseLight.color = Color.Lerp(light, new Color(1, .89f, .71f), release.Flash);
             caseLight.intensity=reduced?.26f:.10f+.33f*detail+.23f*contact+
-                VisualPreferences.Draw.Light*(release.Flash*1.72f+release.Fire*.63f);
+                VisualPreferences.Draw.Light*((drawMoment.Held?.09f:.44f)*drawMoment.Charge+release.Flash*1.72f+release.Fire*.63f);
             if (bloom != null) bloom.Echo = low || reduced ? 0 : (release.Flash * .27f + release.Fire * .21f)*VisualPreferences.Draw.Light;
             Vector3 worldSeam = actionTable.TransformPoint(seam);
-            SampleScenicEnergy(energy, worldSeam, .012f, light,0,release,seed);
+            SampleScenicEnergy(energy, worldSeam, .012f, light,drawMoment.Held?0:.74f*drawMoment.Charge,release,seed);
 
             Quaternion view = WorldCamera.transform.rotation;
             caseCore.transform.localPosition = seam + new Vector3(0, .035f, -.095f);
@@ -177,7 +179,7 @@ namespace Horizon.UI
             caseCore.transform.localScale = Vector3.Lerp(new Vector3(.27f,.11f,1),new Vector3(.82f,.57f,1),
                 release.Flash)*(1 + release.Flash*.68f);
             CaseEffect(caseCore, 1, Color.Lerp(light * .83f, new Color(2.4f, 1.99f, 1.55f), release.Flash),
-                release.Flash, 0, elapsed, seed);
+                release.Flash+(drawMoment.Held?.055f:.24f)*drawMoment.Charge, 0, elapsed, seed);
 
             for (int i = 0; i < caseFire.Length; i++)
             {

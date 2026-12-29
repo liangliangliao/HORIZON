@@ -103,10 +103,13 @@ namespace Horizon
             var energy=CinematicRevealGraphic.Attach(root,0);
             var score=PrizeFlightGraphic.Attach(root,1);
             View.Rect(root,"Cinema edges",0,0,1,1).gameObject.AddComponent<CinematicCurtainGraphic>().raycastTarget=false;
+            var fade=View.Fill(root,"Fade into reveal",Night,-1,-1,2,2);
             string header=final?"最 终 回 声":draw.Echo?"时 间 回 声":"即 时 开 奖";
-            Caption("Film type",(replay?"重 温   /   ":"")+header,38,draw.Echo?Palette.Mint:Amber,
+            var type=Caption("Film type",(replay?"重 温   /   ":"")+header,38,draw.Echo?Palette.Mint:Amber,
                 .887f,.959f,.06f,.94f,TextAnchor.MiddleCenter);
-            Caption("Film title",Brief(draw.Title,46),40,Paper,.786f,.892f,.05f,.95f,TextAnchor.MiddleCenter);
+            // The simulation's deadline title already contains the number of gates.
+            var title=Caption("Film title",Brief(final && draw.Life?draw.Trace:draw.Title,46),
+                40,Paper,.786f,.892f,.05f,.95f,TextAnchor.MiddleCenter);
             bool tall=draw.Echo && draw.Items>2;
             float center=draw.Echo?(tall?.3275f:.358f):.406f;
             float half=tall?.082f:draw.Echo?.058f:.065f;
@@ -117,37 +120,66 @@ namespace Horizon
             var stage=Caption("Release line","",34,Amber,.171f,.227f,.05f,.95f,TextAnchor.MiddleCenter);
             var trace=Caption("Recorded evidence","",29,Paper,.108f,.172f,.055f,.945f,TextAnchor.MiddleCenter);
             Text controlText=null;
-            float elapsed=0;
+            float elapsed=0,lastFocus=-10;
             bool settled=false, closed=false;
+            var focus=Hit(root,"Focus reward charge",()=>{
+                var now=new RevealMoment(elapsed,draw.Echo);
+                if(closed || still || VisualPreferences.Paused || !now.CanFocus(lastFocus)) return;
+                lastFocus=elapsed;
+                world.FocusRewardCharge();
+            },0,.106f,1,.824f);
+            string question=final?"走到这里，你留下了什么？":draw.Echo?"那天的行动，今天有怎样的回响？":
+                draw.Life?"今天的选择，带来了什么？":"这次实践，留下了什么？";
             var control=GoalButton(draw.Life?"Skip life draw":"Settle goal",
                 draw.Life?"查看回执":"跳过动画",Continue,.024f,.099f,.21f,.79f,false,32);
             controlText=control.GetComponentInChildren<Text>();
-            if(!replay && !still && draw.Items>0) Haptic();
             void Sample(float delta)
             {
                 if(settled || closed) return;
-                elapsed=Mathf.Min(draw.Duration,elapsed+delta);
+                elapsed=still?draw.FilmDuration:Mathf.Min(draw.FilmDuration,elapsed+delta);
+                var moment=new RevealMoment(elapsed,draw.Echo,lastFocus);
+                float t=moment.Age;
                 var flash=draw.Items==0 || still?default:draw.Echo?
-                    EnergyRelease.SampleRecordedEcho(elapsed):EnergyRelease.SampleScenic(elapsed,1);
-                var origin=world.SampleRewardDraw(draw,elapsed,flash,still);
-                energy.Sample(elapsed,flash,draw.Seed,origin,draw.Echo,still);
-                var frame=new PrizeFlight(elapsed,draw.Echo,draw.Items,still);
+                    EnergyRelease.SampleRecordedEcho(t):EnergyRelease.SampleScenic(t,1);
+                var origin=world.SampleRewardDraw(draw,moment,flash,still,replay);
+                energy.Sample(t,moment.Charge,flash,draw.Seed,origin,draw.Echo,still);
+                var frame=new PrizeFlight(moment,draw.Items,still);
                 score.Sample(frame,theme.Accent,origin,draw.Seed);
-                float age=elapsed-(draw.Echo?RecordedEchoStory.RevealAt:PracticeRewardCinematic.GainTime);
+
+                // Leave the final close-up and pause free of captions and input hints.
+                float hush=moment.Close;
+                fade.color=new Color(Night.r,Night.g,Night.b,1-ImmersiveMotion.Smooth(elapsed/.48f));
+                type.canvasRenderer.SetAlpha(1-.73f*hush);
+                title.canvasRenderer.SetAlpha(1-.87f*hush);
+                focus.gameObject.SetActive(moment.Gathering && !moment.Held);
+                if(moment.Gathering)
+                {
+                    stage.text=question;
+                    trace.text=elapsed<.7f?"":moment.Focus>.05f?"聚焦中":"轻触画面聚焦蓄力";
+                    float visibility=ImmersiveMotion.Smooth((elapsed-.18f)/.48f)*(1-hush);
+                    stage.canvasRenderer.SetAlpha(visibility);
+                    trace.canvasRenderer.SetAlpha(visibility);
+                    return;
+                }
+                stage.canvasRenderer.SetAlpha(1);
+                trace.canvasRenderer.SetAlpha(1);
+                trace.text="";
+                float age=t-(draw.Echo?RecordedEchoStory.RevealAt:PracticeRewardCinematic.GainTime);
                 float hit=ImmersiveMotion.Punch(age,.34f);
                 for(int i=0;i<draw.Items;i++)
-                    hit=Mathf.Max(hit,.71f*ImmersiveMotion.Punch(elapsed-draw.Contact(i),.21f));
-                amount.text=draw.Readout(elapsed);
+                    hit=Mathf.Max(hit,.71f*ImmersiveMotion.Punch(t-draw.Contact(i),.21f));
+                amount.text=draw.Readout(t);
                 amount.rectTransform.localScale=Vector3.one*(still?1:1+(.15f*hit+.054f*frame.ScorePulse)*VisualPreferences.Draw.Kick);
                 face.Sweep(still?-1:age);
                 float settle=draw.Echo?RecordedEchoStory.SettleFor(draw.Items):PracticeRewardCinematic.CostTime;
-                bool landed=elapsed>=settle;
+                bool landed=t>=settle;
+                if(landed && final && draw.Life) title.text=draw.Title;
                 stage.text=draw.Life?(landed?(final?"本次人生已记录":"已入账"):
                     age<0?draw.Trace:draw.Echo?"成果逐项揭晓":"成果特写"):line;
                 if(landed)
                     trace.text=draw.Life?(draw.Cost.Length>0?"本次付出　"+draw.Cost:draw.Trace):
                         (final?"最后一步":draw.Echo?"上一步":"这一步")+"  ·  "+Brief(draw.Trace,32);
-                if(elapsed<draw.Duration) return;
+                if(elapsed<draw.FilmDuration) return;
                 goalTick=null;
                 settled=true;
                 if(draw.Life) { Continue();return; }
@@ -156,7 +188,7 @@ namespace Horizon
             void Continue()
             {
                 if(closed) return;
-                if(!settled && !draw.Life) {still=true; Sample(draw.Duration);return;}
+                if(!settled && !draw.Life) {still=true; Sample(0);return;}
                 closed=true;
                 goalTick=null;
                 goalBack=null;
@@ -164,7 +196,7 @@ namespace Horizon
             }
             goalBack=Continue;
             goalTick=Sample;
-            Sample(still?draw.Duration:0);
+            Sample(0);
         }
     }
 }
