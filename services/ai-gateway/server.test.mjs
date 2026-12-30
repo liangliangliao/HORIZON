@@ -52,7 +52,7 @@ test('DeepSeek uses server credentials and returns only content fields', async t
   assert.equal(f.calls[0].url, 'https://api.deepseek.com/chat/completions');
   assert.equal(f.calls[0].request.headers.Authorization, 'Bearer test-deepseek-private-key');
   const request = JSON.parse(f.calls[0].request.body);
-  assert.equal(request.model, 'deepseek-chat'); assert.equal(request.response_format.type, 'json_object');
+  assert.equal(request.model, 'deepseek-flash'); assert.equal(request.response_format.type, 'json_object');
   assert.equal(f.calls[0].request.redirect, 'error');
   assert.equal(response.headers.get('cache-control'), 'no-store');
 });
@@ -224,4 +224,59 @@ test('goal plans reject invalid steps and oversized instructions', async t => {
   const request = planRequest('deepseek');
   request.context.recentPattern = 'a'.repeat(1201);
   assert.equal((await f.post(request)).status,400);
+});
+
+const rehearsal = (purpose,evidence=[],provider='deepseek')=>({provider,
+  context:{goal:'试做测试记录',recentPattern:'工作日仅十分钟',purpose:'Rehearsal'+purpose,evidence}});
+const setbacks = ['时间不够','无人复核','工具不熟','没记下输入','数据重复','步骤遗漏','记录丢失','中断','版本不同','环境改变'];
+const picks = ['R1 时间不够','R2 无人复核'];
+const methods = Array.from({length:10},(_,i)=>({forRisks:[i%2+1],action:'方法'+i,why:'必要条件'+i,check:'核对结果'+i}));
+
+test('rehearsal uses three isolated instructions and returns only proposals',async t=>{
+  for (const provider of ['deepseek','azure']) {
+    const selected = [...picks,'M1 对应 R1 行动 方法0','M2 对应 R2 行动 方法3'];
+    const requests = [rehearsal('Risks',[],provider),rehearsal('Methods',picks,provider),rehearsal('Script',selected,provider)];
+    const results = [{risks:setbacks},{methods},{prompt:'15 秒，3D 动画，写下一条可复查的记录。'}];
+    let call=0;
+    const f=await fixture(t,{fetchImpl:async (url,request)=>{
+      const body=JSON.parse(request.body);
+      assert.equal(body.max_tokens??body.max_completion_tokens,6000);
+      assert.match(body.messages[0].content,[/risks/,/forRisks/,/prompt/][call]);
+      assert.deepEqual(JSON.parse(body.messages[1].content),requests[call].context);
+      return upstream({...results[call++],completed:true,stars:500});
+    }});
+    for(let i=0;i<3;i++){
+      const res=await f.post(requests[i]);
+      assert.equal(res.status,200);
+      assert.deepEqual(await res.json(),results[i]);
+    }
+    assert.equal(call,3);
+  }
+});
+
+test('rehearsal rejects too few, duplicate, unmapped and incomplete options',async t=>{
+  for(const value of [{risks:setbacks.slice(1)},{risks:['1. 无人复核！',...setbacks.slice(1)]},
+    {methods:methods.slice(0,9)},{methods:methods.map(m=>({...m,forRisks:[1]}))},
+    {methods:methods.map(m=>({...m,forRisks:[1,3]}))},{methods:methods.map(m=>({...m,why:''}))},
+    {methods:methods.map(m=>({...m,action:'重复'}))}]){
+    const f=await fixture(t,{fetchImpl:async()=>upstream(value)});
+    const r=await f.post(value.risks?rehearsal('Risks'):rehearsal('Methods',picks));
+    assert.equal(r.status,502);
+  }
+});
+
+test('rehearsal preserves 24 selections and refuses invalid stage inputs before calling the provider',async t=>{
+  const evidence=Array.from({length:24},(_,i)=>(i<12?'R':'M')+(i%12+1)+' '+'内容'.repeat(90));
+  let calls=0;
+  const f=await fixture(t,{fetchImpl:async(url,request)=>{
+    calls++;
+    assert.deepEqual(JSON.parse(JSON.parse(request.body).messages[1].content).evidence,evidence);
+    return upstream({prompt:'剧本'});
+  }});
+  for(const invalid of [rehearsal('Risks',picks),rehearsal('Methods'),rehearsal('Methods',['R2 跳号']),
+    rehearsal('Methods',[...picks,'M1 不应出现']),rehearsal('Script',picks),rehearsal('Script',['M1 没有困难']),
+    rehearsal('Script',[...evidence,'M13 超出范围']),rehearsal('Script',[...picks,'M1 方法','other']),
+    rehearsal('__proto__')]) assert.equal((await f.post(invalid)).status,400);
+  assert.equal((await f.post(rehearsal('Script',evidence))).status,200);
+  assert.equal(calls,1);
 });

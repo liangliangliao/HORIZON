@@ -18,7 +18,7 @@ namespace Horizon.Game
         public AIProvider provider;
         public AIConnection connection;
         public string deepSeekEndpoint = "https://api.deepseek.com";
-        public string deepSeekModel = "deepseek-chat";
+        public string deepSeekModel = "deepseek-flash";
         public string azureEndpoint = "";
         public string azureResourceName = "";
         public AzureAccessMode azureAccessMode;
@@ -87,9 +87,9 @@ namespace Horizon.Game
     {
         public readonly string Url, Body, Method;
         public readonly Dictionary<string, string> Headers;
-        public readonly int TimeoutSeconds;
-        public AIRequest(string url, string body, Dictionary<string, string> headers, int timeout, string method = "POST")
-        { Url = url; Body = body; Headers = headers; TimeoutSeconds = timeout; Method = method; }
+        public readonly int TimeoutSeconds, MaxResponseBytes;
+        public AIRequest(string url, string body, Dictionary<string, string> headers, int timeout, string method = "POST", int maxResponseBytes=65536)
+        { Url = url; Body = body; Headers = headers; TimeoutSeconds = timeout; Method = method; MaxResponseBytes=maxResponseBytes; }
     }
     public sealed class AIResponse
     {
@@ -127,11 +127,12 @@ namespace Horizon.Game
         [Serializable] private sealed class ResponsesResult { public string status; public OutputMessage[] output; }
 
         internal static int RequestTimeout(AISettings settings, NarrativeContext context) =>
-            context.Purpose == NarrativePurpose.GoalPlan ? 120 : Math.Max(5, Math.Min(45, settings.timeoutSeconds));
+            context.Purpose == NarrativePurpose.GoalPlan || RehearsalDraft.Handles(context.Purpose) ? 120 : Math.Max(5, Math.Min(45, settings.timeoutSeconds));
         private static string Instruction(NarrativeContext context) =>
-            context.Purpose == NarrativePurpose.GoalPlan ? GoalPlanner.Instructions : SystemPrompt;
+            context.Purpose == NarrativePurpose.GoalPlan ? GoalPlanner.Instructions :
+            RehearsalDraft.Handles(context.Purpose) ? RehearsalDraft.Instructions(context.Purpose) : SystemPrompt;
         private static int Tokens(NarrativeContext context, int normal) =>
-            context.Purpose == NarrativePurpose.GoalPlan ? 6000 : normal;
+            context.Purpose == NarrativePurpose.GoalPlan || RehearsalDraft.Handles(context.Purpose) ? 6000 : normal;
         private static ContextBody Context(NarrativeContext context)
         { return new ContextBody { goal = context.Goal, recentPattern = context.RecentPattern, purpose = context.Purpose.ToString(), evidence = context.Evidence }; }
         private static string Endpoint(string raw)
@@ -202,14 +203,14 @@ namespace Horizon.Game
             return new AIRequest(AzureEndpoints.Resolve(settings).Root + "/openai/v1/models", "",
                 new Dictionary<string, string> { { "api-key", credential.Trim() } }, Math.Max(5, Math.Min(45, settings.timeoutSeconds)), "GET");
         }
-        public static void CheckStatus(AIResponse response)
+        public static void CheckStatus(AIResponse response,int maxBytes=65536)
         {
             if (response.Status == 401 || response.Status == 403) throw new AIException(AIError.Credentials);
             if (response.Status == 429) throw new AIException(AIError.RateLimit);
             if (response.Status == 408 || response.Status == 504) throw new AIException(AIError.Timeout);
             if (response.Status == 0) throw new AIException(AIError.Network);
             if (response.Status < 200 || response.Status >= 300) throw new AIException(AIError.Unavailable);
-            if (response.Body.Length > 65536) throw new AIException(AIError.InvalidContent);
+            if (response.Body.Length > maxBytes) throw new AIException(AIError.InvalidContent);
         }
         public static PersonalContent Read(AIResponse response, AIProvider provider, AIConnection connection)
         {
@@ -288,6 +289,12 @@ namespace Horizon.Game
                 GoalPlanner.Parse(context, AIProtocol.ReadJson(response, settings.connection),
                     deployment != null ? AzureEndpoints.ModelLabel(settings, deployment) :
                     settings.provider == AIProvider.DeepSeek ? "DeepSeek" : "Azure OpenAI"));
+        }
+
+        public Task<string> Rehearse(NarrativeContext context,CancellationToken cancellation)
+        {
+            if(!RehearsalDraft.Handles(context.Purpose)) throw new AIException(AIError.Configuration);
+            return Request(context,cancellation,(response,deployment,mode)=>AIProtocol.ReadJson(response,settings.connection));
         }
 
         private async Task<T> Request<T>(NarrativeContext context, CancellationToken cancellation,

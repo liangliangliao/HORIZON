@@ -115,6 +115,89 @@ namespace Horizon.Tests
             { request=value;return Task.FromResult(new AIResponse(200,GoalPlanTests.Asset("Testing"))); }
         }
 
+        private sealed class WorkshopReply : IAITransport
+        {
+            public int calls;
+            public AIRequest last;
+            public Task<AIResponse> Send(AIRequest request,CancellationToken cancellation)
+            {
+                calls++;
+                last=request;
+                string value=request.Method=="GET"?"{\"status\":\"running\"}":
+                    request.Body.Contains("RehearsalRisks")?RehearsalVideoTests.Risks():
+                    request.Body.Contains("RehearsalMethods")?RehearsalVideoTests.Methods():
+                    request.Body.Contains("RehearsalScript")?RehearsalVideoTests.Script():"{\"id\":\"test-job\"}";
+                return Task.FromResult(new AIResponse(200,value));
+            }
+        }
+
+        private WorkshopReply MockWriter()
+        {
+            archive.ai.provider=AIProvider.DeepSeek;
+            archive.ai.connection=AIConnection.Gateway;
+            archive.ai.gatewayEndpoint="https://example.org";
+            Get<AISessionSecrets>("aiSecrets").Set(archive.ai.provider,archive.ai.connection,"test-only");
+            var mock=new WorkshopReply();
+            Set("aiTransport",mock);
+            return mock;
+        }
+
+        [UnityTest]
+        public IEnumerator TwoChoiceRoundsAndExplicitVideoConfirmationNeverRecordARealAction()
+        {
+            yield return new EnterPlayMode();
+            yield return null;
+            Setup();
+            Tap("Testing example");Tap("Local plan");Tap("Adopt plan");
+            var plan=archive.goals.Selected;
+            var mock=MockWriter();
+            Tap("Plan map");Tap("Step 1");Tap("Future rehearsal");Tap("Back goals");Tap("Back goals");Tap("Back goals");
+            Tap("Rehearse today");Tap("AI rehearsal");Tap("Whole goal");
+            Type("Rehearsal subject","单独预演整个目标");
+            Tap("This action");Tap("Generate risks");
+            yield return null;
+            Tap("Confirm selection");
+            Assert.AreEqual(1,mock.calls);
+            Tap("Pick 0");Tap("Next");Tap("Pick 9");Tap("Confirm selection");
+            yield return null;
+            Tap("Pick 0");Tap("Next");Tap("Pick 6");Tap("Confirm selection");
+            var d=archive.goals.rehearsals.Single(x=>x.scope.StartsWith("task:"));
+            Assert.AreEqual(2,d.Covered);
+            Assert.AreEqual(15,d.seconds); Assert.AreEqual("3D 动画",d.style);
+            Tap("Select video service");Tap("Model 1");
+            Type("Video key","secret-movie");
+            Assert.AreEqual(InputField.ContentType.Password,root.GetComponentsInChildren<InputField>().Single().contentType);
+            Tap("Save video settings");Type("Duration","1");Tap("Write script");
+            Assert.AreEqual(2,mock.calls);
+            Type("Duration","12");Tap("Style 1");Tap("Write script");
+            yield return null;
+            Assert.AreEqual(12,d.seconds); Assert.AreEqual("写实电影",d.style);
+            Type("Video prompt","edited-prompt");Tap("Review submission");
+            Assert.AreEqual(3,mock.calls);
+            Tap("Send video");
+            yield return null;
+            Assert.AreEqual(4,mock.calls);
+            Assert.That(mock.last.Body,Does.Contain("edited-prompt").And.Contain("12"));
+            Assert.AreEqual("Bearer secret-movie",mock.last.Headers["Authorization"]);
+            Assert.AreEqual("test-job",d.jobId);
+            Tap("Stop waiting");Tap("Send video");
+            yield return null;
+            Assert.AreEqual("GET",mock.last.Method);
+            StringAssert.EndsWith("/test-job",mock.last.Url);
+            Tap("Stop waiting");Tap("Back goals");Tap("Adopt methods");
+            Assert.AreEqual(0,plan.Count);
+            Assert.AreEqual(d.ActionSummary,plan.Next.response);
+            Assert.AreEqual(d.RiskSummary,plan.Next.obstacle);
+            var restored=Get<ArchiveStore>("saveStore").Load();
+            Assert.That(JsonUtility.ToJson(restored),Does.Not.Contain("secret-movie").And.Not.Contain("test-only"));
+            Assert.AreEqual("edited-prompt",restored.goals.rehearsals.Single(x=>x.Pending).prompt);
+            Assert.AreEqual("单独预演整个目标",restored.goals.rehearsals.Single(x=>x.scope.StartsWith("plan:")).subject);
+            Tap("All goals");Tap("My rehearsals");Tap("Open rehearsal 0");Tap("My film");
+            Assert.NotNull(GameObject.Find("Copy job"));
+            Assert.AreEqual(5,mock.calls);
+            yield return new ExitPlayMode();
+        }
+
         [UnityTest]
         public IEnumerator TwoPlansRequireEvidenceAndResumeAtTheReveal()
         {
@@ -366,6 +449,32 @@ namespace Horizon.Tests
                 Tap("New goal");Type("Goal title","从零基础到独立胜任软件测试工程师");Type("Situation","零基础，每周 6 小时");
                 Still("prompt");Tap("Local plan");Still("map");Tap("Adopt plan");
                 Tap("All goals");Still("goals");Tap("Select goal 1");Still("today");Tap("Current action");Still("step");
+                // Offline fixtures drive the actual Unity pages. No AI or video provider is contacted.
+                var oldAI=archive.ai;
+                archive.ai=new AISettings();
+                MockWriter();
+                Tap("Rehearse step");Tap("AI rehearsal");
+                Type("Rehearsal subject","测试待办应用的新建功能");
+                Type("Rehearsal conditions","今天下班后只有十分钟，我要留下可复查的测试记录。");
+                Still("studio-start");Tap("Generate risks");yield return null;
+                Tap("Pick 0");Still("studio-risks");
+                Tap("Next");Tap("Pick 9");Still("studio-risks2");
+                Tap("Confirm selection");yield return null;
+                Tap("Pick 0");Still("studio-methods");Tap("Next");Tap("Pick 6");Still("studio-methods2");
+                Tap("Inspect 6");Still("studio-why");Tap("Back goals");Tap("Confirm selection");Still("studio-format");
+                Tap("Select video service");Still("studio-model");Tap("Save video settings");Tap("Write script");
+                yield return null;
+                Still("studio-edit");Tap("Read full prompt");Still("studio-full");Tap("Back goals");
+                Tap("Review submission");Still("studio-review");Tap("Back goals");
+                yield return Resize(360,800,true); Still("studio-tall");
+                yield return Resize(480,640); Still("studio-tablet");
+                yield return Resize(width,height);
+                Tap("Keep script");
+                Call("ShowGoals"); Tap("All goals"); Tap("My rehearsals"); Still("studio-library");
+                archive.ai=oldAI;
+                Get<AISessionSecrets>("aiSecrets").Clear();
+                Set("aiTransport",null);
+                Call("ShowGoals");Tap("Current action");
                 var bank=GoalFilms.Read(GoalPlanTests.Asset("Films"));
                 Tap("Rehearse step");Tap("Example 1");Still("rehearse");
                 Tap("Save rehearsal");Tap("Begin practice");Tap("Skip film");Tap("Review Changed");

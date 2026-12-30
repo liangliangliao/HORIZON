@@ -41,9 +41,13 @@ namespace Horizon
                     Save(); ShowGoals();
                 },.024f,.106f,.391f,.94f,true);
             }
-            else if(plan.Complete)
-                GoalButton("Final return","回看最终回声",()=>PlayGoalReveal(plan,plan.Count-1,GoalReveal.Finale,true,Return),.024f,.106f,primary:true);
-            else GoalButton("To next","继续第 "+(plan.Count+1)+" 步",()=>GoalDetail(plan,plan.Count,Return),.024f,.106f,primary:true);
+            else
+            {
+                GoalButton("Rehearse plan","预演整个目标",()=>OpenWorkshop(plan,plan.Next,Return,true),.024f,.106f,.06f,.455f,false,31);
+                if(plan.Complete)
+                    GoalButton("Final return","回看最终回声",()=>PlayGoalReveal(plan,plan.Count-1,GoalReveal.Finale,true,Return),.024f,.106f,.473f,.94f,true);
+                else GoalButton("To next","继续第 "+(plan.Count+1)+" 步",()=>GoalDetail(plan,plan.Count,Return),.024f,.106f,.473f,.94f,true);
+            }
         }
 
         private void PlanInputs(GoalPlan plan,Action back)
@@ -73,7 +77,9 @@ namespace Horizon
             {
                 Caption("Date","实践记录   ·   "+step.finished,29,Palette.Mint,.395f,.445f,.066f,.631f);
                 if(step.Rehearsed) GoalButton("Review rehearsal","预演与实际",()=>GoalReview(plan,index,Return,false),.391f,.45f,.65f,.936f,false,27);
-                GoalParagraph("Evidence",step.evidence,34,.169f,.381f);
+                bool history=Goals.rehearsals.Exists(d=>d.scope=="task:"+plan.id+":"+index);
+                GoalParagraph("Evidence",step.evidence,34,history?.227f:.169f,.381f);
+                if(history) GoalButton("Past rehearsal","查看这一步的 AI 预演",()=>OpenWorkshop(plan,step,Return),.153f,.218f,size:30);
                 bool finale=index==plan.steps.Count-1;
                 GoalButton("Replay action","即时开奖",()=>PlayGoalReveal(plan,index,GoalReveal.Immediate,true,Return),.056f,.14f,.063f,index==0&&!finale?.937f:.488f);
                 if(index>0 || finale) GoalButton("Replay return",finale?"最终回声":"回声开奖",()=>
@@ -83,8 +89,10 @@ namespace Horizon
             Caption("Proof title","怎样确认做到了",30,Palette.Mint,.395f,.445f);
             GoalParagraph("Proof",design.proof,34,.273f,.381f);
             var film=Films.Find(design.kind);
+            bool planned=Goals.plans.Contains(plan);
+            if(planned && !current) GoalButton("Future rehearsal","AI 预演",()=>OpenWorkshop(plan,step,Return),.177f,.247f,.064f,.346f,false,30);
             if(current) GoalButton("Rehearse step",step.Rehearsed?"改预案":"预演困难",()=>RehearseStep(plan,step,Return),.177f,.247f,.064f,.346f,false,30);
-            GoalButton("Preview film","看动画",()=>PlayGoalFilm(film,design.title,Return),.177f,.247f,current?.361f:.064f,.64f,false,30);
+            GoalButton("Preview film","看动画",()=>PlayGoalFilm(film,design.title,Return),.177f,.247f,planned?.361f:.064f,.64f,false,30);
             GoalButton("Edit step","修改步骤",()=>EditGoalStep(plan,index,design.Copy(),Return),.177f,.247f,.658f,.936f,false,31);
             if(!current)
             {

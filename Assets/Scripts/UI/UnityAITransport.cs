@@ -21,11 +21,11 @@ namespace Horizon.UI
                 while (!pending.isDone)
                 {
                     if (cancellation.IsCancellationRequested) { web.Abort(); cancellation.ThrowIfCancellationRequested(); }
-                    if (web.downloadedBytes > 65536) { web.Abort(); throw new AIException(AIError.InvalidContent); }
+                    if (web.downloadedBytes > (ulong)request.MaxResponseBytes) { web.Abort(); throw new AIException(AIError.InvalidContent); }
                     await Task.Yield();
                 }
                 cancellation.ThrowIfCancellationRequested();
-                if (web.downloadedBytes > 65536) throw new AIException(AIError.InvalidContent);
+                if (web.downloadedBytes > (ulong)request.MaxResponseBytes) throw new AIException(AIError.InvalidContent);
                 if (web.result == UnityWebRequest.Result.ConnectionError) throw new AIException(AIError.Network);
                 return new AIResponse((int)web.responseCode, web.downloadHandler.text);
             }

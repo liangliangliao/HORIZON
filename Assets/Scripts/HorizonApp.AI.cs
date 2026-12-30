@@ -49,7 +49,7 @@ namespace Horizon
         {
             CancelAIRequest();
             bool azure = aiDraft.provider == AIProvider.AzureOpenAI && aiDraft.connection == AIConnection.Direct;
-            SettingsPanel(azure ? "编辑 Azure 资源" : "在线 AI · 未来自己", azure ? "支持 Foundry 项目 / Azure OpenAI 终结点。" : "选择内容服务商，或继续使用离线内容。");
+            SettingsPanel(azure ? "编辑 Azure 资源" : "文字 AI · 计划与预演", azure ? "支持 Foundry 项目 / Azure OpenAI 终结点。" : "选择内容服务商，或继续使用离线内容。");
             Text notice = null;
             string[] names = { "离线", "DeepSeek", "Azure / Foundry" };
             for (int i = 0; i < 3; i++)
@@ -78,7 +78,7 @@ namespace Horizon
                 else if (aiDraft.provider == AIProvider.DeepSeek)
                 {
                     AIField("AI DeepSeek endpoint", "Endpoint · HTTPS 基础地址", aiDraft.deepSeekEndpoint, x => aiDraft.deepSeekEndpoint = x, 0.552f);
-                    AIField("AI DeepSeek model", "Model · 如 deepseek-chat", aiDraft.deepSeekModel, x => aiDraft.deepSeekModel = x, 0.438f);
+                    AIField("AI DeepSeek model", "Model · 如 deepseek-flash", aiDraft.deepSeekModel, x => aiDraft.deepSeekModel = x, 0.438f);
                     AIField("AI provider key", "API Key · 仅本次会话", aiSecrets.Get(aiDraft.provider, aiDraft.connection),
                         x => aiSecrets.Set(AIProvider.DeepSeek, AIConnection.Direct, x), 0.324f, true);
                 }
@@ -97,10 +97,10 @@ namespace Horizon
                         compact: true, placeholder: "默认 OpenAI 2024-10-21 · Foundry 2024-05-01-preview").characterLimit = 50;
                     AIField("AI Azure deployment", "部署名（可留空，用逗号分隔，最多 6 个）", aiDraft.azureDeployment,
                         x => { aiDraft.azureDeployment = x; aiDraft.azureSelectedDeployment = ""; }, 0.217f,
-                        compact: true, placeholder: "留空读取模型列表；例如 coach, deepseek-chat").characterLimit = 600;
+                        compact: true, placeholder: "留空读取模型列表；例如 coach, deepseek-flash").characterLimit = 600;
                 }
                 notice = View.Label(overlay, "AI connection status", azure ? "路径 / 部署不存在时尝试其他接口；版本可留空。\n仅主动生成时发送目标；密钥不进入存档。" :
-                    "只有点击生成才发送目标和最多 6 条近期因果。\n密钥不进入存档和备份。连接测试使用虚拟内容。", 21,
+                    "只在点击生成时发送当前任务所需的内容。\n密钥不进入存档和备份。连接测试使用虚拟内容。", 21,
                     Palette.Muted, TextAnchor.MiddleLeft, 0.075f, 0.166f, 0.925f, azure ? 0.212f : 0.236f);
                 Text status = notice;
                 Button test = View.Button(overlay, "Test AI connection", "测试连接", () => { },

@@ -68,7 +68,8 @@ namespace Horizon
             View.Button(overlay,"Master feature 5","接一个现实任务",ShowReality,.512f,.302f,.93f,.38f,Slate,Paper,29);
             if(active && session.UsesExpedition)
                 View.Button(overlay,"Choose life route","改变这次推演的方向",ShowLifeRoutes,.07f,.214f,.93f,.285f,Slate,Paper,29);
-            View.Button(overlay,"More tools","更多推演工具",ShowLifeTools,.07f,.123f,.93f,.194f,Palette.Deep,Mist,28);
+            View.Button(overlay,"Life AI film","AI 行动与视频预演",()=>LifeWorkshop(false),.07f,.123f,.574f,.194f,Slate,Amber,30);
+            View.Button(overlay,"More tools","更多推演工具",ShowLifeTools,.593f,.123f,.93f,.194f,Palette.Deep,Mist,28);
         }
 
         private void ShowLifeTools()
@@ -273,8 +274,10 @@ namespace Horizon
                 archive.imagination = ImaginationEngine.Begin(Guid.NewGuid().ToString("N"), goalId, imagineGoal, imagineDifficulty, session?.UsesExpedition == true ? 2 : 1, imagineFailures, AIText.Bound((previous?.difference ?? "") + imaginePersonalSituation, 300));
                 Save(); ShowImagineRun();
             }, .075f,.131f,.925f,.224f,Amber,Night,36);
-            View.Button(overlay, "Personalize imagination situation", "按这个目标生成困难情境", () => ShowContentStudio(NarrativePurpose.Imagination, imagineGoal, ShowImagineSetup),
-                .075f,.516f,.925f,.585f,Slate,Amber,28);
+            View.Button(overlay, "Personalize imagination situation", "生成困难情境", () => ShowContentStudio(NarrativePurpose.Imagination, imagineGoal, ShowImagineSetup),
+                .075f,.516f,.48f,.585f,Slate,Mist,28);
+            View.Button(overlay,"Action AI film","AI 多选与视频预演",()=>LifeWorkshop(true),
+                .495f,.516f,.925f,.585f,Slate,Amber,28);
         }
         private void ContinueRehearsal(ImagineRun run)
         {

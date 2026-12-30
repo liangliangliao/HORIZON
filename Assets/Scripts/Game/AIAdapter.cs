@@ -6,16 +6,17 @@ using System.Threading.Tasks;
 
 namespace Horizon.Game
 {
-    public enum NarrativePurpose { FutureSelf, PersonalQuest, Pattern, Imagination, Knowledge, Npc, GoalPlan }
+    public enum NarrativePurpose { FutureSelf, PersonalQuest, Pattern, Imagination, Knowledge, Npc, GoalPlan, RehearsalRisks, RehearsalMethods, RehearsalScript }
     public sealed class NarrativeContext
     {
         public readonly string Goal, RecentPattern;
         public readonly string[] Evidence;
         public readonly NarrativePurpose Purpose;
         public NarrativeContext(string goal, string pattern, IEnumerable<string> evidence, NarrativePurpose purpose = NarrativePurpose.FutureSelf)
-        { Goal = AIText.Bound(goal, 300); RecentPattern = AIText.Bound(pattern, purpose == NarrativePurpose.GoalPlan ? 1200 : 400);
+        { Goal = AIText.Bound(goal, 300); RecentPattern = AIText.Bound(pattern, purpose == NarrativePurpose.GoalPlan ? 1200 : RehearsalDraft.Handles(purpose) ? 600 : 400);
             if (!Enum.IsDefined(typeof(NarrativePurpose), purpose)) throw new ArgumentException("Unknown narrative purpose."); Purpose = purpose;
-            Evidence = (evidence ?? Array.Empty<string>()).TakeLastPortable(6).Select(x => AIText.Bound(x, 180)).ToArray(); }
+            bool rehearsal=RehearsalDraft.Handles(purpose);
+            Evidence = (evidence ?? Array.Empty<string>()).TakeLastPortable(rehearsal?24:6).Select(x => AIText.Bound(x, rehearsal?300:180)).ToArray(); }
         public static NarrativeContext From(GameSession life, string goal = "")
         { return new NarrativeContext(goal, life.Master?.patterns.LastOrDefault()?.description,
             CausalGraph.ObservedGraph(life.CausalNodes).Where(n => n.resolved && n.type != CausalNodeKind.Imagination).Select(n => "D" + n.day + " · " + n.label)); }

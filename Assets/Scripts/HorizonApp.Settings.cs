@@ -63,8 +63,8 @@ namespace Horizon
             if (world != null) world.SetPaused(paused || userPaused);
         }
 
-        private void OnApplicationQuit() { CancelAIRequest(); aiSecrets.Clear(); PersistLiveLife(); }
-        private void OnDestroy() { CancelAIRequest(); aiSecrets.Clear(); }
+        private void OnApplicationQuit() { CancelAIRequest(); movieKeys.Clear(); aiSecrets.Clear(); PersistLiveLife(); }
+        private void OnDestroy() { StopStudioVideo(); CancelAIRequest(); movieKeys.Clear(); aiSecrets.Clear(); }
 
         private void HandleBack()
         {
@@ -148,7 +148,7 @@ namespace Horizon
 
         private void RenderBackupTools()
         {
-            SettingsPanel("把走过的人生留好", "备份含目标、计划提示词、实践记录及人生进度，请妥善保管。");
+            SettingsPanel("把走过的人生留好", "含预演、提示词、任务号和记录，不含视频文件和密钥。请妥善保管。");
             View.Label(overlay, "Backup summary", "已收藏 " + archive.runs.Count + " 段人生\n" +
                 (archive.active == null ? "此刻没有进行中的人生" : "正在第 " + archive.active.day + " 天") +
                 " · 星尘 " + archive.wallet.stardust, 34, Palette.Mint, TextAnchor.MiddleLeft,

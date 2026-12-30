@@ -71,7 +71,7 @@ namespace Horizon.Tests
             AIRequest request = AIProtocol.Build(settings, Secret, Context);
             Assert.AreEqual("https://api.deepseek.com/v1/chat/completions", request.Url);
             Assert.AreEqual("Bearer " + Secret, request.Headers["Authorization"]);
-            Assert.That(request.Body, Does.Contain("deepseek-chat").And.Contain("json_object"));
+            Assert.That(request.Body, Does.Contain("deepseek-flash").And.Contain("json_object"));
             Assert.That(request.Body, Does.Not.Contain(Secret).And.Not.Contain("D4\\\""));
             Assert.AreEqual(6, Context.Evidence.Length); Assert.AreEqual("D5", Context.Evidence[0]);
             Assert.AreEqual(300, new NarrativeContext(new string('x', 1000), "", null).Goal.Length);

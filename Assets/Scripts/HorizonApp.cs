@@ -151,6 +151,7 @@ namespace Horizon
         private void Clear(bool immersive = false)
         {
             CancelAIRequest();
+            StopStudioVideo();
             viewGeneration++;
             valley=null;
             bleeds.Clear();

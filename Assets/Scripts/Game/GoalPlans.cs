@@ -24,10 +24,11 @@ namespace Horizon.Game
         // A rehearsal belongs to just this step. It never enters a plan request.
         public string obstacle, response;
         public RehearsalReview review;
-        public bool Rehearsed => GoalPlanner.Text(obstacle,64) && GoalPlanner.Text(response,100);
+        public const int MaxObstacles=800, MaxResponses=880;
+        public bool Rehearsed => GoalPlanner.Text(obstacle,MaxObstacles) && GoalPlanner.Text(response,MaxResponses);
         public bool Rehearse(string risk,string next)
         {
-            if (Done || !GoalPlanner.Text(risk,64) || !GoalPlanner.Text(next,100)) return false;
+            if (Done || !GoalPlanner.Text(risk,MaxObstacles) || !GoalPlanner.Text(next,MaxResponses)) return false;
             obstacle=risk.Trim(); response=next.Trim(); review=RehearsalReview.Unset;
             return true;
         }
@@ -80,11 +81,27 @@ namespace Horizon.Game
     public sealed class GoalPortfolio
     {
         public List<GoalPlan> plans = new List<GoalPlan>();
+        public List<RehearsalDraft> rehearsals = new List<RehearsalDraft>();
+        public VideoModel videoModel;
+        public string wanWorkspace, veoProject;
+        public RehearsalDraft Rehearsal(string scope,string subject,string situation)
+        {
+            var draft=rehearsals.Find(d=>d.scope==scope);
+            if(draft!=null) return draft;
+            draft=new RehearsalDraft { scope=scope, subject=subject, situation=situation, model=videoModel,
+                seconds=VideoApi.DefaultSeconds(videoModel) };
+            rehearsals.Add(draft);
+            return draft;
+        }
         public string current, prompt = GoalPlanner.DefaultPrompt;
         public GoalReveal pending;
         public GoalPlan Selected => plans.Find(p => p.id == current);
         public void Repair()
         {
+            if(!Enum.IsDefined(typeof(VideoModel),videoModel)) videoModel=VideoModel.Omni;
+            if(rehearsals==null) rehearsals=new List<RehearsalDraft>();
+            rehearsals.RemoveAll(d=>d==null || string.IsNullOrWhiteSpace(d.scope));
+            foreach(var d in rehearsals) d.Repair();
             if (!GoalPlanner.Text(prompt, 1200)) prompt = GoalPlanner.DefaultPrompt;
             if (plans == null) plans = new List<GoalPlan>();
             var ids = new HashSet<string>();

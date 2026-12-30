@@ -8,21 +8,21 @@ namespace Horizon
 {
     public sealed partial class HorizonApp
     {
-        // The exercise is optional and local. Draft the two clauses independently,
-        // then take a conscious decision to use them for ONE concrete action.
+        // Manual rehearsal stays local. Online generation needs a separate explicit action.
         private void RehearseStep(GoalPlan plan,GoalStep step,Action back,GoalStep previous=null)
         {
             if(plan!=Goals.Selected || step!=plan.Next) { ShowGoals(); return; }
             var source=previous??step;
             GoalPage("预演这一步",back);
-            Caption("Rehearsal goal",Brief(plan.title,39),29,Amber,.816f,.877f);
-            Caption("Rehearsal action",step.task.title,44,Paper,.72f,.82f);
-            Caption("Rehearsal prompt",previous==null?"哪件事可能让我停下来？选一个，或直接写。":"把上次的经验改成这一步能做的事。",32,Mist,.642f,.72f);
+            Caption("Rehearsal action",step.task.title,40,Paper,.802f,.878f);
+            GoalButton("AI rehearsal","AI 预演  ·  多选困难、办法与视频",()=>OpenWorkshop(plan,step,back),.715f,.793f,
+                .062f,.938f,false,33).GetComponentInChildren<Text>().color=Amber;
+            Caption("Rehearsal prompt",previous==null?"也可以自己写，或从下面选一种情况。":"把上次的经验改成这一步能做的事。",32,Mist,.642f,.72f);
             string risk=source.obstacle??"", action=source.response??"";
             Caption("If","如果遇到",30,Amber,.509f,.561f);
-            var first=GoalInput("Obstacle",risk,"例如，只有十分钟",v=>risk=v,64,.415f,.51f);
+            var first=GoalInput("Obstacle",risk,"例如，只有十分钟",v=>risk=v,GoalStep.MaxObstacles,.415f,.51f);
             Caption("Then","我能先做的事",30,Palette.Mint,.358f,.414f);
-            var second=GoalInput("Fallback",action,"写下具体动作，结果仍由你亲自验证。",v=>action=v,100,.205f,.358f);
+            var second=GoalInput("Fallback",action,"写下具体动作，结果仍由你亲自验证。",v=>action=v,GoalStep.MaxResponses,.205f,.358f);
             void Example(int i,string label,string obstacle,string response)
             {
                 float x=.062f+i*.297f;

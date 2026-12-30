@@ -132,11 +132,9 @@ namespace Horizon
             Caption("Wordmark","H O R I Z O N",32,Paper,.916f,.983f,.156f,.56f);
             var settings=Hit(root,"Goal settings",ShowSettings,.797f,.906f,.947f,.988f);
             Icon(settings.transform,Mark.Sliders,Paper,.5f,.5f,.44f,.54f);
-            if(plan!=null)
-            {
-                var add=Hit(root,"New goal",()=>NewGoal("",""),.546f,.911f,.792f,.988f);
-                View.Label(add.transform,"New","新建目标",30,Amber,TextAnchor.MiddleRight,0,0,1,1);
-            }
+            var add=plan==null?Hit(root,"Quick rehearsal",()=>RehearsalLibrary(ShowGoals,newIfEmpty:true),.546f,.911f,.792f,.988f):
+                Hit(root,"New goal",()=>NewGoal("",""),.546f,.911f,.792f,.988f);
+            View.Label(add.transform,"New",plan==null?"AI 预演":"新建目标",30,Amber,TextAnchor.MiddleRight,0,0,1,1);
             Caption("Target count",plan==null?"我 的 方 向":plan.Complete?"已 经 抵 达":"我 正 走 向",
                 30,Amber,.866f,.908f,.055f,.945f,TextAnchor.MiddleCenter);
             Caption("My goal",plan==null?"你想让什么发生改变？":Brief(plan.title,36),52,Paper,.76f,.864f,.064f,.936f,TextAnchor.MiddleCenter);
@@ -214,7 +212,8 @@ namespace Horizon
                 View.Fill(item.transform,"Line",Rule,0,0,1,.009f);
             }
             Pages(page,Goals.plans.Count,p=>GoalList(p));
-            GoalButton("New goal","新建另一个目标",()=>NewGoal("",""),.025f,.106f,primary:true);
+            GoalButton("My rehearsals","我的预演",()=>RehearsalLibrary(()=>GoalList(page)),.025f,.106f,.061f,.455f);
+            GoalButton("New goal","新建另一个目标",()=>NewGoal("",""),.025f,.106f,.474f,.939f,true,32);
         }
 
         private void Pages(int page,int count,Action<int> change)
