@@ -142,6 +142,11 @@ namespace Horizon.Tests
             return mock;
         }
 
+        // EnterPlayMode reloads the domain. Keep scope captures out of the
+        // iterator so Unity never needs to restore an outer closure.
+        private static RehearsalDraft DraftFor(ArchiveData source,string scope) =>
+            source.goals.rehearsals.Single(x=>x.scope==scope);
+
         [UnityTest]
         public IEnumerator TwoChoiceRoundsAndExplicitVideoConfirmationNeverRecordARealAction()
         {
@@ -162,8 +167,8 @@ namespace Horizon.Tests
             yield return null;
             Tap("Pick 0");Tap("Next");Tap("Pick 6");Tap("Confirm selection");
             string taskScope="task:"+plan.id+":";
-            var d=archive.goals.rehearsals.Single(x=>x.scope==taskScope+"0");
-            var future=archive.goals.rehearsals.Single(x=>x.scope==taskScope+"1");
+            var d=DraftFor(archive,taskScope+"0");
+            var future=DraftFor(archive,taskScope+"1");
             Assert.IsEmpty(future.risks);
             Assert.IsEmpty(future.methodPicks);
             Assert.AreEqual(2,d.Covered);
@@ -197,11 +202,11 @@ namespace Horizon.Tests
             var saved=restored.goals.rehearsals.Single(x=>x.Pending);
             Assert.AreEqual(taskScope+"0",saved.scope);
             Assert.AreEqual("edited-prompt",saved.prompt);
-            var untouched=restored.goals.rehearsals.Single(x=>x.scope==taskScope+"1");
+            var untouched=DraftFor(restored,taskScope+"1");
             Assert.False(untouched.Pending);
             Assert.IsEmpty(untouched.riskPicks);
             Assert.IsEmpty(untouched.methodPicks);
-            Assert.AreEqual("单独预演整个目标",restored.goals.rehearsals.Single(x=>x.scope=="plan:"+plan.id).subject);
+            Assert.AreEqual("单独预演整个目标",DraftFor(restored,"plan:"+plan.id).subject);
             Tap("All goals");Tap("My rehearsals");Tap("Open rehearsal 0");Tap("My film");
             Assert.NotNull(GameObject.Find("Copy job"));
             Assert.AreEqual(5,mock.calls);
