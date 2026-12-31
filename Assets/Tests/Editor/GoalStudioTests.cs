@@ -332,7 +332,7 @@ namespace Horizon.Tests
         // Use the runtime stage, overlay and clocks. Frames are sampled by elapsed
         // time so software rendering speed on the CI machine cannot change the cut.
         // Only this test renders hundreds of frames on the Linux software GPU.
-        [UnityTest, NUnit.Framework.Timeout(2400000)]
+        [UnityTest, NUnit.Framework.Timeout(3600000)]
         public IEnumerator CaptureGoalStageAndBothOriginalRenderers()
         {
             yield return new EnterPlayMode();
@@ -462,7 +462,7 @@ namespace Horizon.Tests
                 Tap("Confirm selection");yield return null;
                 Tap("Pick 0");Still("studio-methods");Tap("Next");Tap("Pick 6");Still("studio-methods2");
                 Tap("Inspect 6");Still("studio-why");Tap("Back goals");Tap("Confirm selection");Still("studio-format");
-                Tap("Select video service");Still("studio-model");Tap("Save video settings");Tap("Write script");
+                Tap("Select video service");Still("studio-model");Type("Video key","preview-only");Tap("Save video settings");Tap("Write script");
                 yield return null;
                 Still("studio-edit");Tap("Read full prompt");Still("studio-full");Tap("Back goals");
                 Tap("Review submission");Still("studio-review");Tap("Back goals");

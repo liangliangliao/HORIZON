@@ -44,7 +44,7 @@ namespace Horizon
             var secret=GoalInput("Video key","","可以先选模型，生成前再填写",s=>key=s,2048,.216f,.288f,false);
             secret.contentType=InputField.ContentType.Password;
             secret.text=key;
-            var note=Caption("Key notice","视频服务独立计费。密钥只发往所选服务，不写入存档。此页不会发起生成。",26,Mist,.124f,.207f);
+            var note=WorkshopNote("Key notice","视频服务单独计费。此页不会发起生成。\n密钥只发给所选服务，不写入存档。",31,Mist,.124f,.207f);
             GoalButton("Save video settings",resume?"保存凭证，返回任务":"使用此模型",()=>{
                 if(key.Length>0 && (key.Any(char.IsControl) || string.IsNullOrWhiteSpace(key)))
                 {note.text="请检查密钥格式。";note.color=Peach;return;}
@@ -98,7 +98,7 @@ namespace Horizon
             }
             SelectStyle(d.style);
             GoalInput("Directing notes",d.direction,"选填镜头偏好，例如跟拍手部操作、暖色晨光",v=>d.direction=v,140,.29f,.391f);
-            var note=Caption("Style note","发送目标、条件、勾选的困难和办法、短片要求。AI 写好提示词后由你修改。",27,Mist,.202f,.282f);
+            var note=WorkshopNote("Style note","文字 AI 将收到目标、条件、已选内容和短片要求。\n提示词写好后，可以先修改再决定是否生成视频。",31,Mist,.202f,.282f);
             void Write()
             {
                 if(!int.TryParse(duration,out int s) || !VideoApi.Accepts(d.model,s))
@@ -136,7 +136,7 @@ namespace Horizon
             Caption("Script subject",Brief(d.subject,44),36,Paper,.789f,.873f);
             GoalButton("Script settings",VideoApi.Name(d.model)+"   /   "+d.seconds+" 秒   /   "+d.style+"    修改",Previous,.706f,.78f,size:29);
             GoalInput("Video prompt",d.prompt,"请写下或修改镜头内容",s=>d.prompt=s,1500,.366f,.69f);
-            var info=Caption("Script note","点击正文直接修改。调整时长或风格后，请核对原稿中的秒数和画面描述。",26,Mist,.278f,.358f);
+            var info=WorkshopNote("Script note","点正文即可修改。\n调整时长或风格后，请核对分镜的秒数和画面。",31,Mist,.278f,.358f);
             GoalButton("Read full prompt","浏览全文",()=>{
                 Save();GoalPage("分镜全文",Here);
                 GoalParagraph("All shots",d.prompt,37,.176f,.852f);

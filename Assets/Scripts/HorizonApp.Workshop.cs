@@ -20,6 +20,16 @@ namespace Horizon
             public Action exit;
         }
 
+        // Keep explanatory and billing text readable. Best-fit would squeeze
+        // long Chinese sentences into one line even when there is room for three.
+        private Text WorkshopNote(string id,string value,int size,Color tint,float bottom,float top)
+        {
+            var label=Caption(id,value,size,tint,bottom,top);
+            label.resizeTextForBestFit=false;
+            label.lineSpacing=1.1f;
+            return label;
+        }
+
         private void OpenWorkshop(GoalPlan plan,GoalStep step,Action exit,bool whole=false)
         {
             var w=new Workshop{plan=plan,step=step,whole=whole || step==null,exit=exit};
@@ -114,7 +124,7 @@ namespace Horizon
             Caption("Situation label","条件和限制  ·  选填",30,Mist,.53f,.586f);
             GoalInput("Rehearsal conditions",d.situation,"例如，每晚只能学习半小时",s=>d.ChangeSubject(d.subject,s),320,.42f,.53f);
             string service=archive.ai.provider==AIProvider.Local?"先配置文字 AI":archive.ai.provider==AIProvider.DeepSeek?"DeepSeek":"Azure";
-            var note=Caption("Workshop notice",service+"  ·  生成时发送上面两项。先选常见困难，再选应对办法，最后编写视频提示词。修改内容会重置候选项。",28,Mist,.304f,.414f);
+            var note=WorkshopNote("Workshop notice",service+"  ·  生成时发送上面两项。\n先选困难和办法，再写分镜。改动主题或条件会重置选项。",32,Mist,.304f,.414f);
             GoalButton("Configure writer","文字 AI",()=>ConfigureWriter(()=>WorkshopStart(w)),.226f,.295f,.062f,.322f,false,29);
             GoalButton("Video model","视频模型",()=>VideoSettings(w,()=>WorkshopStart(w)),.226f,.295f,.34f,.624f,false,29);
             GoalButton("My film",d.Pending?"查询进度":HasFilm(d)?"上次成片":"我的预演",()=>{
@@ -165,7 +175,7 @@ namespace Horizon
             string job=phase==NarrativePurpose.RehearsalRisks?"梳理常见困难":phase==NarrativePurpose.RehearsalMethods?
                 "为所选困难寻找应对办法":"把选择写成分镜提示词";
             var status=Caption("Proposal progress","正在"+job+"…",39,Amber,.50f,.68f);
-            var info=Caption("Proposal info","可以返回取消。此时不会调用视频模型。",30,Mist,.34f,.5f);
+            var info=WorkshopNote("Proposal info","可以返回取消。此时不会调用视频模型。",30,Mist,.34f,.5f);
             var close=GoalButton("Stop writing","返回并取消",back,.05f,.14f);
             try
             {
@@ -213,7 +223,7 @@ namespace Horizon
                 if(method) WorkshopChoices(w,false,0); else WorkshopStart(w);
             }
             GoalPage(method?"02   选择办法":"01   选择困难",Back);
-            Caption("Choice title",method?"哪些办法适合你？":"你常遇到哪些困难？",42,Paper,.807f,.883f);
+            Caption("Choice title",method?"哪些办法适合你？":"你常遇到哪些困难？",46,Paper,.807f,.883f);
             var counter=Caption("Selection count","",29,Palette.Mint,.746f,.805f);
             Text nextLabel=null;
             void Refresh()
@@ -231,9 +241,10 @@ namespace Horizon
                 var row=View.Rect(root,"Opportunity "+i,.061f,y-.098f,.939f,y);
                 var surface=View.Panel(row,"Selection",Slate,0,0,1,1,18);
                 var symbol=View.Label(row,"Number","",32,Amber,TextAnchor.MiddleCenter,.01f,0,.147f,1);
-                var title=View.Label(row,"Proposal",method?Brief(d.methods[i].action,36):Brief(d.risks[i],36),31,Paper,
+                var title=View.Label(row,"Proposal",Brief(method?d.methods[i].action:d.risks[i],36),34,Paper,
                     TextAnchor.MiddleLeft,.15f,.035f,.836f,.965f);
                 title.supportRichText=false;
+                title.resizeTextForBestFit=false;
                 void Paint()
                 {
                     bool on=selected.Contains(i);

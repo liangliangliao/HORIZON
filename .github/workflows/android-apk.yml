@@ -79,7 +79,8 @@ jobs:
   test:
     needs: [ai-gateway, parallel-lives]
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # Full portrait captures render on a software GPU before the rest of the UI suite.
+    timeout-minutes: 100
     steps:
       - name: Check out project
         uses: actions/checkout@v4

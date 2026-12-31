@@ -34,7 +34,7 @@ namespace Horizon
                 GoalButton("Copy job","复制任务号",()=>GUIUtility.systemCopyBuffer=d.jobId,.448f,.533f,.061f,.49f);
                 GoalButton("Forget job","停止追踪",()=>{
                     GoalPage("停止追踪",Here);
-                    Caption("Pending notice","服务商可能仍在生成和计费。移除本机任务号后，无法在这里继续查询这次任务。",37,Paper,.46f,.75f);
+                    WorkshopNote("Pending notice","服务商可能仍在生成和计费。移除本机任务号后，无法在这里继续查询这次任务。",37,Paper,.46f,.75f);
                     GoalButton("Confirm forget","移除本机任务号",()=>{
                         d.jobId="";d.jobProject="";Save();back();
                     },.214f,.313f);
@@ -45,18 +45,21 @@ namespace Horizon
             else Caption("Local film explanation","成片保存在本机，可从这份预演回看。",33,Paper,.45f,.702f);
             if(HasFilm(d))
                 GoalButton("Play saved movie","播放上次成片",()=>PlayStudioVideo(d,Here),.352f,.427f,size:30);
-            var info=Caption("Submission notice",!string.IsNullOrEmpty(message)?message:d.Pending?
+            var info=WorkshopNote("Submission notice",!string.IsNullOrEmpty(message)?message:d.Pending?
                 "继续查询不会重复下单。若服务商已完成，请及时下载。":allowCreate?
-                "确认后会把最终提示词和视频参数发给上方服务商，可能扣费。生成成功后保留这份预演的最新成片。":
-                "成片不包含在文字备份中。播放不会增加行动进度。",28,string.IsNullOrEmpty(message)?Mist:Peach,.213f,.345f);
+                "确认后，服务商将收到提示词和视频参数，可能扣费。\n每份预演保留最新成片。":
+                "成片不包含在文字备份中。播放不会增加行动进度。",33,string.IsNullOrEmpty(message)?(allowCreate && !d.Pending?Amber:Mist):Peach,.213f,.345f);
             if(!d.Pending && !allowCreate) { GoalButton("Return to rehearsal","回到预演",back,.046f,.136f,primary:true);return; }
             string key=MovieKey(m);
             void Config()=>VideoSettings(w,()=>{
                 if(!d.Pending && d.model!=m) EditScript(w);
                 else Here();
             },m,d.Pending);
-            GoalButton("Set credentials",string.IsNullOrEmpty(key)?"填写视频凭证":"修改视频配置",Config,.14f,.21f,size:30);
-            GoalButton("Send video",d.Pending?"继续查询并下载":"确认提交给视频模型",()=>{
+            if(!string.IsNullOrWhiteSpace(key))
+                GoalButton("Set credentials",d.Pending?"更新凭证":"修改视频配置",Config,.14f,.21f,size:30);
+            else if(!d.Pending)
+                GoalButton("Edit before submission","返回修改提示词",back,.14f,.21f,size:30);
+            GoalButton("Send video",string.IsNullOrWhiteSpace(key)?"先填写视频凭证":d.Pending?"继续查询并下载":"确认提交给视频模型",()=>{
                 if(string.IsNullOrWhiteSpace(key)) {Config();return;}
                 if(IsPractice || !saveStore.Save(archive))
                 {info.text="当前无法保存任务。请先检查存档状态，或复制提示词稍后使用。";info.color=Peach;return;}
@@ -105,7 +108,7 @@ namespace Horizon
             string progress=d.Pending?"正在恢复查询":"正在提交提示词";
             Caption("Pending model",VideoApi.Name(m),35,Amber,.708f,.804f);
             var status=Caption("Movie progress",progress,42,Paper,.536f,.70f);
-            Caption("Wait tip","请保持应用在前台。返回只会停止本机等待，服务商可能继续处理和计费。",31,Mist,.337f,.513f);
+            WorkshopNote("Wait tip","请保持应用在前台。返回只会停止本机等待，服务商可能继续处理和计费。",31,Mist,.337f,.513f);
             GoalButton("Stop waiting","停止等待",Return,.05f,.136f);
             var start=Time.realtimeSinceStartup;
             goalTick=dt=>status.text=progress+"   ·   "+(int)(Time.realtimeSinceStartup-start)+" 秒";
